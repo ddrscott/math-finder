@@ -1,0 +1,10 @@
+{
+  "name": "Math Finder",
+  "short_name": "Math Finder",
+  "start_url": "/math-finder/",
+  "scope": "/math-finder/",
+  "display": "standalone",
+  "background_color": "#FFF4E2",
+  "theme_color": "#FFF4E2",
+  "icons": [{ "src": "/math-finder/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

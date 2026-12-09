@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest';
+import { generatePuzzle, normalizeConfig, lineKey, lineBetween, checkBond, scanBonds, dailyConfig, dailyNumber, parseOps, opsToParam, configToQuery, factOf } from '../public/math-finder/js/game/puzzle.js';
+import { findPoints, comboMult, nextStreak, formatMs, finishBonus } from '../public/math-finder/js/game/scoring.js';
+
+const OPSETS = [['+'], ['+', '-'], ['x'], ['x', '/'], ['+', '-', 'x', '/']];
+
+describe('puzzle generation', () => {
+  it('is deterministic for the same config', () => {
+    const a = generatePuzzle({ seed: 'ABC', size: 8, ops: ['+', 'x'], level: 2 });
+    const b = generatePuzzle(JSON.parse(JSON.stringify({ seed: 'abc', size: 8, ops: ['x', '+'], level: 2 })));
+    expect(b.grid).toEqual(a.grid);
+    expect(b.bonds.map(x => x.key)).toEqual(a.bonds.map(x => x.key));
+  });
+
+  it('differs across seeds', () => {
+    expect(generatePuzzle({ seed: 'A' }).grid).not.toEqual(generatePuzzle({ seed: 'B' }).grid);
+  });
+
+  it('every bond is a true, in-bounds, straight line with a unique key', () => {
+    for (const ops of OPSETS) for (const level of [1, 2, 3]) for (let i = 0; i < 15; i++) {
+      const p = generatePuzzle({ seed: `T${i}`, size: 8, ops, level });
+      const keys = new Set();
+      for (const b of p.bonds) {
+        expect(ops).toContain(b.op);
+        expect(checkBond(b.op, b.values)).toBe(true);
+        b.cells.forEach(([r, c], k) => expect(p.grid[r][c]).toBe(b.values[k]));
+        expect(lineBetween(b.cells[0], b.cells.at(-1))).toEqual(b.cells);
+        expect(keys.has(b.key)).toBe(false);
+        keys.add(b.key);
+      }
+    }
+  });
+
+  it('finds every true line in the grid (no hidden bonds the server would reject)', () => {
+    const p = generatePuzzle({ seed: 'FULL', size: 6, ops: ['+', '-'], level: 1 });
+    const again = scanBonds(p.grid, ['+', '-'], { maxPlus: 3 });
+    expect(new Set(again.map(b => b.key))).toEqual(new Set(p.bonds.map(b => b.key)));
+  });
+
+  it('lands in a playable range of bonds', () => {
+    for (const ops of OPSETS) for (let i = 0; i < 20; i++) {
+      const p = generatePuzzle({ seed: `R${i}`, size: 8, ops, level: 1 });
+      expect(p.total).toBeGreaterThanOrEqual(8);
+      expect(p.total).toBeLessThanOrEqual(32);
+    }
+  });
+
+  it('easy boards have no 4-number sums', () => {
+    for (let i = 0; i < 20; i++) {
+      const p = generatePuzzle({ seed: `E${i}`, size: 8, ops: ['+'], level: 1 });
+      expect(p.bonds.every(b => b.cells.length === 3)).toBe(true);
+    }
+  });
+
+  it('mixed boards show every op', () => {
+    const seen = new Set();
+    for (let i = 0; i < 5; i++) generatePuzzle({ seed: `M${i}`, size: 8, ops: ['+', '-', 'x', '/'], level: 2 }).bonds.forEach(b => seen.add(b.op));
+    expect([...seen].sort()).toEqual(['+', '-', '/', 'x']);
+  });
+});
+
+describe('helpers', () => {
+  it('lineKey ignores direction', () => {
+    expect(lineKey([2, 3], [0, 1])).toBe(lineKey([0, 1], [2, 3]));
+  });
+  it('lineBetween rejects knight moves and single cells', () => {
+    expect(lineBetween([0, 0], [1, 2])).toBeNull();
+    expect(lineBetween([1, 1], [1, 1])).toBeNull();
+    expect(lineBetween([2, 2], [0, 0])).toEqual([[2, 2], [1, 1], [0, 0]]);
+  });
+  it('checkBond rules', () => {
+    expect(checkBond('+', [4, 3, 7])).toBe(true);
+    expect(checkBond('+', [1, 2, 3, 6])).toBe(true);
+    expect(checkBond('+', [1, 2, 3, 6], 3)).toBe(false);
+    expect(checkBond('-', [7, 3, 4])).toBe(true);
+    expect(checkBond('-', [7, 7, 0])).toBe(false);
+    expect(checkBond('x', [3, 4, 12])).toBe(true);
+    expect(checkBond('x', [1, 4, 4])).toBe(false);
+    expect(checkBond('/', [12, 4, 3])).toBe(true);
+    expect(checkBond('/', [5, 5, 1])).toBe(false);
+  });
+  it('ops round-trip through the URL', () => {
+    expect(parseOps(opsToParam(['+', '/']))).toEqual(['+', '/']);
+    expect(parseOps('')).toEqual(['+']);
+    const cfg = normalizeConfig({ seed: 'x y!', rows: 5, cols: 9, ops: 'asmd', level: 9 });
+    expect(cfg).toEqual({ seed: 'XY', rows: 5, cols: 9, ops: ['+', '-', 'x', '/'], level: 3 });
+    expect(normalizeConfig(Object.fromEntries(new URLSearchParams(configToQuery(cfg))))).toEqual(cfg);
+  });
+  it('daily config rotates themes and is numbered from the epoch', () => {
+    expect(dailyNumber('2026-12-01')).toBe(1);
+    expect(dailyNumber('2026-12-09')).toBe(9);
+    expect(dailyConfig('2026-12-09').seed).toBe('DAY-2026-12-09');
+    expect(dailyConfig('2026-12-06').ops).toEqual(['+']); // a Sunday
+  });
+  it('factOf maps bonds onto a 12x12 table', () => {
+    expect(factOf({ op: 'x', values: [3, 4, 12] })).toBe('x:3,4');
+    expect(factOf({ op: '/', values: [12, 4, 3] })).toBe('/:4,3');
+    expect(factOf({ op: '+', values: [1, 2, 3, 6] })).toBeNull();
+  });
+});
+
+describe('scoring', () => {
+  const bond = { op: 'x', cells: [[0, 0], [0, 1], [0, 2]] };
+  it('combo builds within the window and caps at x2', () => {
+    expect(nextStreak(0, null, 1000)).toBe(1);
+    expect(nextStreak(1, 1000, 5000)).toBe(2);
+    expect(nextStreak(5, 1000, 9000)).toBe(1);
+    expect(comboMult(1)).toBe(1);
+    expect(comboMult(9)).toBe(2);
+    expect(findPoints(bond, 3)).toBe(30);
+  });
+  it('finish bonus and time format', () => {
+    expect(finishBonus(12_900)).toBe(62);
+    expect(formatMs(83_456)).toBe('1:23.4');
+    expect(formatMs(5_000, { tenths: false })).toBe('0:05');
+  });
+});

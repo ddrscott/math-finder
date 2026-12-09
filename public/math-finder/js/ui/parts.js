@@ -1,0 +1,155 @@
+// Shared UI pieces: the collection tray, the settings form, the top bar, the
+// logo, and a modal.
+
+import { h, chipGroup } from '../dom.js';
+import { OP_SYMBOL, OP_NAME, OPS, LEVELS, SIZES } from '../game/puzzle.js';
+import { url } from '../base.js';
+import { muteButton } from './fx.js';
+
+export const OP_COLOR = { '+': '#1FA463', '-': '#0E9AA7', 'x': '#7C4DFF', '/': '#E8458B' };
+export const OP_CLASS = { '+': 'op-add', '-': 'op-sub', 'x': 'op-mul', '/': 'op-div' };
+
+export function logo(small = false) {
+  const mark = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="3" fill="#fff" stroke="#2A2118" stroke-width="4"/><g font-family="Fredoka, sans-serif" font-weight="700" font-size="17" text-anchor="middle" fill="#2A2118"><text x="14" y="38">4</text><text x="32" y="38">3</text><text x="50" y="38">7</text></g><rect x="6" y="20" width="52" height="24" rx="12" fill="#E85D00" fill-opacity=".18" stroke="#E85D00" stroke-width="4" transform="rotate(-4 32 32)"/></svg>`;
+  return h('a', { class: 'logo', href: url('/'), 'aria-label': 'Math Finder home', html: mark + (small ? '' : '<b>Math Finder</b>') });
+}
+
+export function topbar(title, ...right) {
+  return h('header', { class: 'topbar' },
+    h('a', { class: 'btn icon', href: url('/'), 'aria-label': 'Home', title: 'Home' }, '‹'),
+    logo(true),
+    h('div', { class: 'title grow' }, title),
+    ...right,
+    muteButton());
+}
+
+// The collection: every bond on the board as a slot, filled in when found.
+export function createTray(puzzle, { title = 'Your collection', onPick } = {}) {
+  const el = h('section', { class: 'tray', 'aria-label': title });
+  const count = h('span', { class: 'muted small' });
+  const bar = h('div');
+  el.append(h('div', { class: 'tray-head' }, h('h3', null, title), count), h('div', { class: 'tray-progress' }, bar));
+  const slots = new Map();
+  for (const op of OPS) {
+    const bonds = puzzle.bonds.filter(b => b.op === op);
+    if (!bonds.length) continue;
+    const gcount = h('span');
+    const group = h('div', { class: 'tray-group' },
+      h('div', { class: 'gh' }, h('span', { class: 'sym', style: { background: OP_COLOR[op] } }, OP_SYMBOL[op]), OP_NAME[op], gcount));
+    const wrap = h('div', { class: 'slots' });
+    for (const b of bonds) {
+      const blank = b.values.slice(0, -1).map(() => '?').join(` ${OP_SYMBOL[op]} `) + ' = ?';
+      const s = h('button', { type: 'button', class: 'slot', tabindex: -1, 'aria-label': 'Not found yet' }, blank);
+      s.addEventListener('click', () => { if (s.classList.contains('got')) onPick?.(b); });
+      slots.set(b.key, { el: s, bond: b, group: op });
+      wrap.append(s);
+    }
+    group.append(wrap);
+    group.count = gcount;
+    group.total = bonds.length;
+    el.append(group);
+    group.dataset.op = op;
+  }
+  let got = 0;
+  function sync() {
+    got = [...slots.values()].filter(s => s.el.classList.contains('got')).length;
+    count.textContent = `${got} / ${puzzle.total}`;
+    bar.style.width = `${(got / puzzle.total) * 100}%`;
+    for (const g of el.querySelectorAll('.tray-group')) {
+      const n = [...slots.values()].filter(s => s.group === g.dataset.op && s.el.classList.contains('got')).length;
+      g.count.textContent = `· ${n}/${g.total}`;
+    }
+  }
+  sync();
+  return {
+    el,
+    fill(key, color, { theirs = false } = {}) {
+      const s = slots.get(key);
+      if (!s || s.el.classList.contains('got')) return;
+      s.el.textContent = s.bond.text;
+      s.el.classList.add('got');
+      s.el.classList.toggle('theirs', theirs);
+      s.el.style.setProperty('--c', color);
+      s.el.tabIndex = 0;
+      s.el.setAttribute('aria-label', s.bond.text);
+      sync();
+    },
+    reveal(key) {
+      const s = slots.get(key);
+      if (!s || s.el.classList.contains('got')) return;
+      s.el.textContent = s.bond.text;
+      s.el.classList.add('missed');
+    },
+    count: () => got,
+  };
+}
+
+// Puzzle settings form. fields: which to show. value is mutated via onChange.
+export function settingsForm(value, { onChange, disabled = false, fields = ['size', 'ops', 'level', 'seed'] } = {}) {
+  const v = { ...value };
+  const emit = () => onChange?.({ ...v });
+  const wrap = h('div', { class: 'stack' });
+  const section = (label, control, hint) => h('div', { class: 'setting' }, h('div', { class: 'label' }, label), control, hint ? h('div', { class: 'hint' }, hint) : null);
+
+  if (fields.includes('time')) {
+    wrap.append(section('Clock', chipGroup({
+      label: 'Clock', disabled, value: v.time,
+      options: [{ value: 60, label: '1:00' }, { value: 90, label: '1:30' }, { value: 180, label: '3:00' }, { value: 300, label: '5:00' }, { value: 0, label: '⏱ Speed run', title: 'No clock: first to clear the board wins' }],
+      onChange: (x) => { v.time = x; emit(); },
+    })));
+  }
+  if (fields.includes('size')) {
+    wrap.append(section('Board', chipGroup({
+      label: 'Board size', disabled, value: v.size,
+      options: Object.entries(SIZES).map(([k, n]) => ({ value: k, label: `${n}×${n}`, title: { S: 'Small', M: 'Medium', L: 'Large' }[k] })),
+      onChange: (x) => { v.size = x; emit(); },
+    })));
+  }
+  if (fields.includes('ops')) {
+    wrap.append(section('Math', chipGroup({
+      label: 'Operations', multi: true, disabled, value: v.ops,
+      options: OPS.map(o => ({ value: o, cls: OP_CLASS[o], label: [h('span', { class: 'op' }, OP_SYMBOL[o]), OP_NAME[o]] })),
+      onChange: (x) => { v.ops = x; emit(); },
+    })));
+  }
+  if (fields.includes('level')) {
+    wrap.append(section('Numbers', chipGroup({
+      label: 'Difficulty', disabled, value: v.level,
+      options: Object.entries(LEVELS).map(([k, l]) => ({ value: Number(k), label: l.label, title: `Sums up to ${l.addMax}, times tables up to ${l.mulMax}` })),
+      onChange: (x) => { v.level = x; emit(); },
+    }), 'Easy: sums to 10 · Medium: sums to 20, 4-number sums · Hard: big numbers, 12× tables'));
+  }
+  if (fields.includes('seed')) {
+    const inp = h('input', { class: 'input', placeholder: 'Random', value: v.seed || '', disabled, maxlength: 24, autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Puzzle seed' });
+    inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); v.seed = inp.value; emit(); });
+    wrap.append(section('Puzzle seed', inp, 'Same seed + same settings = the exact same board. Leave blank for a surprise.'));
+  }
+  return wrap;
+}
+
+export function modal(content, { onClose, dismissable = true } = {}) {
+  const back = h('div', { class: 'modal-back' });
+  const box = h('div', { class: 'card modal', role: 'dialog', 'aria-modal': 'true' }, content);
+  back.append(box);
+  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
+  const onKey = (e) => { if (e.key === 'Escape' && dismissable) close(); };
+  if (dismissable) back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.append(back);
+  return { el: box, close };
+}
+
+export function howToPlay() {
+  return h('div', { class: 'steps' },
+    h('div', { class: 'step' }, h('div', null, h('b', null, 'Spot a true equation'), h('div', { class: 'muted small' }, 'Numbers in a straight line, any direction: 4  3  7 means 4 + 3 = 7.'))),
+    h('div', { class: 'step' }, h('div', null, h('b', null, 'Circle it'), h('div', { class: 'muted small' }, 'Drag from the first number to the last. Or tap one end, then the other.'))),
+    h('div', { class: 'step' }, h('div', null, h('b', null, 'Collect them all'), h('div', { class: 'muted small' }, 'Quick finds build a combo. Clear the board before the clock (or your friends) do.'))));
+}
+
+export function shareOrCopy({ title, text, link }) {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    return navigator.share({ title, text, url: link }).then(() => 'shared').catch(() => 'cancelled');
+  }
+  const full = link ? `${text}\n${link}` : text;
+  return navigator.clipboard.writeText(full).then(() => 'copied').catch(() => 'failed');
+}

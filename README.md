@@ -1,0 +1,111 @@
+Live at https://askscottpierce.com/math-finder
+
+# Math Finder
+
+A word search made of numbers. Circle every straight line that makes a true
+equation (`4 3 7` → `4 + 3 = 7`) before the clock, or your friends, beat you to it.
+Built for all ages: big tiles, drag *or* tap-tap *or* keyboard, no reading required
+to play.
+
+## What's in it
+
+| Route | What it is |
+|---|---|
+| `/math-finder/` | Home: start or join a room, today's daily, solo presets |
+| `/math-finder/r/CODE` | A multiplayer room (up to 8 players) |
+| `/math-finder/play?seed=…&size=…&ops=…&level=…` | Solo speed run on a seeded board |
+| `/math-finder/daily` | Today's puzzle, same for everyone, with a leaderboard |
+| `/math-finder/classic` | The original printable worksheet, with an answer key page |
+| `/math-finder/album` | Your lifetime collection: a sticker for every math fact found |
+
+**Math:** plus, minus, times, divide, in any mix. Easy (sums to 10), Medium (sums
+to 20, four-number sums, 9× tables), Hard (big numbers, 12× tables).
+
+**Rooms:** the host picks a mode, the clock, board size, math, difficulty, and an
+optional seed.
+- *Race*: everyone gets the same board and collects their own copy of every bond.
+  Rivals' circles stay hidden until the results. Clearing the board earns
+  50 + 1 per second left.
+- *Claim*: one shared board. The first player to circle a bond owns it.
+- *Speed run* clock: no timer. In a race, the first to clear the board wins.
+- Results declare a winner, rank everyone, and hand out awards (Quick Draw, On
+  Fire, Sharpshooter, …). Wins count up per player across rounds. The host can
+  run it back (a fixed seed replays the exact board) or change settings.
+- Phones can drop and come back: the room recognizes your tab by a token and
+  gives you your seat, score, and (if you were host) the crown back.
+
+**Scoring:** + 10, − 15, × 20, ÷ 25, plus 5 per extra number. Finding again within
+7 seconds builds a combo up to ×2. A wrong circle costs a 0.6 s cool-down in rooms,
+or +2 s in solo speed runs. Hints add 10 s. Rules live in
+`public/math-finder/js/game/scoring.js`.
+
+**Seeds:** a puzzle is a pure function of `seed + size + ops + level`. Same inputs,
+same board, on every device and on the server. Share a link and your friend plays
+your exact board. Solo runs remember your best time and splits per board, so a
+retry shows live ahead/behind.
+
+## How it's built
+
+Cloudflare Worker + Durable Objects, plain ES modules, **no build step**.
+
+- `public/math-finder/js/game/` is the shared engine (seeded RNG, puzzle generator,
+  scoring). The browser imports it to draw boards and check circles instantly, and
+  the Worker imports the very same files to referee. Never fork it.
+  All puzzle randomness flows through `makeRng()`. `Math.random()` must never
+  touch generation.
+- `src/index.js`: Worker entry. Owns only `/math-finder/*`; static files are served
+  by the assets binding before the Worker runs.
+- `src/room.js`: `GameRoom` Durable Object, one per 4-letter room code. WebSocket
+  Hibernation API, state in DO storage, round timer is a storage alarm, so a room
+  can sleep mid-round. Clients run their own clocks from the server's
+  `startAt`/`endAt`.
+- `src/logic.js`: room rules as pure functions (`tryFind`, `endRound`, `viewFor`, …),
+  unit tested without a DO.
+- `src/daily.js`: `DailyBoard` Durable Object, one per date. A submission lists every
+  bond found; the server rebuilds the day's puzzle and only accepts a full clear.
+  Times are client-reported, so it's a friendly board, not anti-cheat.
+- `public/math-finder/js/views/`: one module per route; `js/app.js` is the router.
+
+### Wire protocol (JSON over WebSocket)
+
+- client → server: `name`, `settings` (host), `start` (host), `find {a,b}`,
+  `end` (host), `lobby` (host), `emote`, `ping`
+- server → client: `welcome {pid, token}`, `state` (per-player view; race finds of
+  others are withheld), `found`, `nope {reason}`, `emote`, `pong`
+
+## Develop
+
+```sh
+npm install
+npm run dev      # wrangler dev → http://localhost:8787/math-finder/
+npm test         # vitest: puzzle engine, scoring, room rules
+npm run deploy   # wrangler deploy
+```
+
+Test at `/math-finder/`, not `/`. A Node 22 script can join a room as a second
+player with the global `WebSocket` (see `test/logic.test.js` for the rules it
+must follow).
+
+## The askscottpierce.com subpath setup
+
+The app is its own Worker attached by two zone routes, `askscottpierce.com/math-finder`
+and `askscottpierce.com/math-finder/*`, with no workers.dev URL. Static files sit
+at their URL path under `public/math-finder/`; `public/index.html` is the single-page
+shell (served by SPA fallback for every route). `localStorage` keys are prefixed
+`math-finder-` because the origin is shared with other apps.
+
+The four places that hard-code `/math-finder`:
+
+1. `public/math-finder/js/base.js`: `BASE`
+2. `src/index.js`: `BASE`
+3. `wrangler.jsonc`: `routes` and `run_worker_first`
+4. `public/index.html`: asset and manifest links (plus `manifest.webmanifest`)
+
+Analytics: the zone's Cloudflare Web Analytics (automatic) plus Plausible under
+`askscottpierce.com`.
+
+## History
+
+Math Finder started as a printable number-bond word search for Scott's kids
+(jQuery, then Parcel/React, on GitHub Pages and Vercel). Version 2 rebuilt it as
+a multiplayer game; the original lives on at `/classic`.

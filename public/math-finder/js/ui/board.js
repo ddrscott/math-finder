@@ -1,0 +1,235 @@
+// The board: a grid of number tiles plus an SVG layer for pencil rings.
+//
+// Three ways to circle a bond, so it works for every hand:
+//   drag  — press a number and slide to the other end (snaps to the 8 directions)
+//   tap   — tap one end, then tap the other end
+//   keys  — arrows move, Enter/Space marks the first end, then the last; Esc cancels
+// onSelect(a, b) receives the two endpoints as [row, col]; the caller decides
+// whether it's a bond.
+
+import { h } from '../dom.js';
+import { lineBetween } from '../game/puzzle.js';
+
+const SVG = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}) => {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+};
+
+export function createBoard({ puzzle, onSelect, onGrow, color = '#E85D00', interactive = true }) {
+  const { rows, cols, grid } = puzzle;
+  const root = h('div', { class: 'board', tabindex: interactive ? 0 : -1, role: 'grid', 'aria-label': `Number grid, ${rows} by ${cols}` });
+  root.style.setProperty('--rows', rows);
+  root.style.setProperty('--cols', cols);
+  const cellsEl = h('div', { class: 'board-cells' });
+  const cells = [];
+  for (let r = 0; r < rows; r++) {
+    cells.push([]);
+    for (let c = 0; c < cols; c++) {
+      const v = grid[r][c];
+      const el = h('div', { class: `cell d${String(v).length}`, role: 'gridcell' }, h('i', null, String(v)));
+      cells[r].push(el);
+      cellsEl.append(el);
+    }
+  }
+  const ink = svg('svg', { class: 'board-ink', viewBox: `0 0 ${cols} ${rows}`, preserveAspectRatio: 'none' });
+  const gFound = svg('g'), gLive = svg('g');
+  ink.append(gFound, gLive);
+  root.append(cellsEl, ink);
+
+  const rings = new Map();   // key -> svg element
+  let enabled = interactive;
+  let myColor = color;
+  let drag = null;
+  let tapAnchor = null;
+  let liveEl = null;
+  let hot = [];
+
+  // ---- geometry ----
+  function ringEl(a, b, stroke, cls = '') {
+    const ax = a[1] + 0.5, ay = a[0] + 0.5, bx = b[1] + 0.5, by = b[0] + 0.5;
+    const dist = Math.hypot(bx - ax, by - ay);
+    const thick = 0.8;
+    const len = dist + thick;
+    const cx = (ax + bx) / 2, cy = (ay + by) / 2;
+    // a little wobble so rings look hand-drawn, stable per line
+    const wob = ((a[0] * 7 + a[1] * 13 + b[0] * 3 + b[1] * 5) % 7 - 3) * 0.6;
+    const ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI + wob;
+    const el = svg('rect', {
+      x: cx - len / 2, y: cy - thick / 2, width: len, height: thick, rx: thick / 2,
+      transform: `rotate(${ang} ${cx} ${cy})`, pathLength: 1,
+      class: `ring ${cls}`, stroke, fill: stroke,
+    });
+    return el;
+  }
+
+  function cellAt(e) {
+    const rect = cellsEl.getBoundingClientRect();
+    const fx = (e.clientX - rect.left) / rect.width * cols;
+    const fy = (e.clientY - rect.top) / rect.height * rows;
+    return { r: Math.max(0, Math.min(rows - 1, Math.floor(fy))), c: Math.max(0, Math.min(cols - 1, Math.floor(fx))), fx, fy };
+  }
+
+  // Snap the pointer to the nearest of 8 directions from the anchor.
+  function snapEnd(a, fx, fy) {
+    const dc = fx - (a[1] + 0.5), dr = fy - (a[0] + 0.5);
+    if (Math.hypot(dr, dc) < 0.55) return a;
+    const oct = Math.round(Math.atan2(dr, dc) / (Math.PI / 4));
+    const sr = Math.round(Math.sin(oct * Math.PI / 4)), sc = Math.round(Math.cos(oct * Math.PI / 4));
+    let len = sr && sc ? Math.round((Math.abs(dr) + Math.abs(dc)) / 2) : Math.round(Math.abs(sr ? dr : dc));
+    while (len > 0) {
+      const r = a[0] + sr * len, c = a[1] + sc * len;
+      if (r >= 0 && r < rows && c >= 0 && c < cols) return [r, c];
+      len--;
+    }
+    return a;
+  }
+
+  function setHot(list) {
+    for (const [r, c] of hot) cells[r][c].classList.remove('hot');
+    hot = list || [];
+    for (const [r, c] of hot) cells[r][c].classList.add('hot');
+  }
+
+  function drawLive(a, b) {
+    liveEl?.remove();
+    liveEl = ringEl(a, b, myColor, 'live');
+    gLive.append(liveEl);
+    setHot(lineBetween(a, b) || [a]);
+  }
+  function clearLive() { liveEl?.remove(); liveEl = null; setHot([]); }
+
+  function setAnchor(cell) {
+    if (tapAnchor) cells[tapAnchor[0]][tapAnchor[1]].classList.remove('anchor');
+    tapAnchor = cell;
+    if (cell) cells[cell[0]][cell[1]].classList.add('anchor');
+  }
+
+  function commit(a, b) {
+    const line = lineBetween(a, b);
+    clearLive();
+    if (line && line.length >= 3) onSelect?.(a, b);
+    else if (line) onSelect?.(a, b, { tooShort: true });
+  }
+
+  // ---- pointer ----
+  root.addEventListener('pointerdown', (e) => {
+    if (!enabled || e.button > 0) return;
+    e.preventDefault();
+    const { r, c } = cellAt(e);
+    drag = { a: [r, c], b: [r, c], id: e.pointerId, moved: false };
+    try { root.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+    drawLive(drag.a, drag.a);
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { fx, fy } = cellAt(e);
+    const b = snapEnd(drag.a, fx, fy);
+    if (b[0] !== drag.b[0] || b[1] !== drag.b[1]) {
+      drag.b = b;
+      drag.moved = true;
+      drawLive(drag.a, b);
+      onGrow?.((lineBetween(drag.a, b) || [0]).length);
+    }
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { a, b, moved } = drag;
+    drag = null;
+    if (moved && (a[0] !== b[0] || a[1] !== b[1])) { setAnchor(null); commit(a, b); return; }
+    // a tap: first tap sets an anchor, second tap closes the ring
+    clearLive();
+    if (e.type === 'pointercancel') return;
+    if (!tapAnchor) { setAnchor(a); return; }
+    const first = tapAnchor;
+    setAnchor(null);
+    if (first[0] === a[0] && first[1] === a[1]) return;
+    if (lineBetween(first, a)) commit(first, a);
+    else setAnchor(a);
+  };
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointercancel', end);
+
+  // ---- keyboard ----
+  let cursor = null, kAnchor = null, cursorEl = null;
+  function drawCursor() {
+    cursorEl?.remove();
+    if (!cursor) return;
+    cursorEl = svg('rect', { x: cursor[1] + 0.06, y: cursor[0] + 0.06, width: 0.88, height: 0.88, class: 'kcursor' });
+    gLive.append(cursorEl);
+    if (kAnchor) {
+      const line = lineBetween(kAnchor, cursor);
+      if (line) drawLive(kAnchor, cursor); else drawLive(kAnchor, kAnchor);
+    }
+  }
+  root.addEventListener('keydown', (e) => {
+    if (!enabled) return;
+    const mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+    if (mv) {
+      e.preventDefault();
+      cursor = cursor ? [Math.max(0, Math.min(rows - 1, cursor[0] + mv[0])), Math.max(0, Math.min(cols - 1, cursor[1] + mv[1]))] : [0, 0];
+      drawCursor();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!cursor) { cursor = [0, 0]; drawCursor(); return; }
+      if (!kAnchor) { kAnchor = cursor; drawLive(cursor, cursor); return; }
+      const a = kAnchor; kAnchor = null;
+      if (lineBetween(a, cursor)) commit(a, cursor); else clearLive();
+    } else if (e.key === 'Escape') {
+      kAnchor = null; clearLive(); setAnchor(null);
+    }
+  });
+  root.addEventListener('blur', () => { cursorEl?.remove(); cursorEl = null; });
+  root.addEventListener('focus', () => { if (cursor) drawCursor(); });
+
+  // ---- public API ----
+  function centerOf(a, b) {
+    const rect = cellsEl.getBoundingClientRect();
+    return {
+      x: rect.left + ((a[1] + b[1]) / 2 + 0.5) / cols * rect.width,
+      y: rect.top + ((a[0] + b[0]) / 2 + 0.5) / rows * rect.height,
+    };
+  }
+
+  return {
+    el: root,
+    has(key) { return rings.has(key); },
+    ring(key, cellsList, stroke, { animate = true, pending = false, ghost = false } = {}) {
+      const prev = rings.get(key);
+      if (prev && !prev.classList.contains('pending') && !pending) return;
+      prev?.remove();
+      const a = cellsList[0], b = cellsList[cellsList.length - 1];
+      const el = ringEl(a, b, stroke, pending ? 'pending' : ghost ? 'ghost' : animate ? 'draw' : '');
+      gFound.append(el);
+      rings.set(key, el);
+      if (!pending && !ghost && animate) {
+        cellsList.forEach(([r, c], i) => setTimeout(() => {
+          cells[r][c].classList.remove('pop'); void cells[r][c].offsetWidth; cells[r][c].classList.add('pop');
+        }, i * 50));
+      }
+    },
+    unring(key) { rings.get(key)?.remove(); rings.delete(key); },
+    clearRings() { for (const el of rings.values()) el.remove(); rings.clear(); },
+    focusRing(key) {
+      const el = rings.get(key);
+      if (!el) return;
+      el.classList.remove('focus'); void el.getBBox(); el.classList.add('focus');
+    },
+    miss(a, b) {
+      const line = lineBetween(a, b);
+      const el = ringEl(a, line ? b : a, '#E53935', 'miss');
+      gLive.append(el);
+      setTimeout(() => el.remove(), 600);
+    },
+    hint([r, c]) {
+      const el = cells[r][c];
+      el.classList.remove('hint'); void el.offsetWidth; el.classList.add('hint');
+      setTimeout(() => el.classList.remove('hint'), 3200);
+    },
+    centerOf,
+    setEnabled(v) { enabled = v; root.classList.toggle('locked', !v); if (!v) { drag = null; clearLive(); setAnchor(null); } },
+    setMasked(v) { root.classList.toggle('masked', v); },
+    setColor(c) { myColor = c; },
+  };
+}

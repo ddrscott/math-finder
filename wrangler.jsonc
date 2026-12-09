@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "math-finder",
+  "main": "src/index.js",
+  "compatibility_date": "2026-05-01",
+  // Lives at askscottpierce.com/math-finder. Both patterns: "/math-finder*" would
+  // also catch "/math-finderfoo" and steal paths from the main site.
+  "routes": [
+    { "pattern": "askscottpierce.com/math-finder", "zone_name": "askscottpierce.com" },
+    { "pattern": "askscottpierce.com/math-finder/*", "zone_name": "askscottpierce.com" }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Only the API and room sockets wake the Worker; static files never do.
+    "run_worker_first": ["/math-finder/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOM", "class_name": "GameRoom" },
+      { "name": "DAILY", "class_name": "DailyBoard" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom", "DailyBoard"] }],
+  "observability": { "enabled": true }
+}

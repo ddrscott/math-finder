@@ -1,39 +1,19 @@
 {
-    "name": "math-finder",
-    "version": "0.0.1",
-    "description": "Find the bonds for fun and fun",
-    "repository": "https://github.com/ddrscott/math-finder",
-    "author": "Scott Pierce <ddrscott@gmail.com>",
-    "license": "MIT",
-    "targets": {
-        "root": {
-            "source": "src/index.html",
-            "distDir": "dist/"
-        },
-        "play": {
-            "source": "src/play.html",
-            "distDir": "dist/play"
-        }
-    },
-    "scripts": {
-        "serve": "parcel serve",
-        "build": "parcel build"
-    },
-    "devDependencies": {
-        "daisyui": "^4.12.10",
-        "esbuild": "^0.16.7",
-        "eslint": "^8.29.0",
-        "parcel": "^2.12.0",
-        "postcss": "^8.4.41",
-        "process": "^0.11.10",
-        "tailwindcss": "^3.4.9"
-    },
-    "dependencies": {
-        "jquery": "^3.6.2",
-        "js-confetti": "^0.12.0",
-        "react": "^18.3.1",
-        "react-daisyui": "^5.0.3",
-        "react-dom": "^18.3.1",
-        "react-router-dom": "^6.26.0"
-    }
+  "name": "math-finder",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Find the hidden math. A casual, competitive number-bond hunt for all ages.",
+  "repository": "https://github.com/ddrscott/math-finder",
+  "author": "Scott Pierce",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.0",
+    "wrangler": "^4.85.0"
+  }
 }
