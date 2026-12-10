@@ -1,6 +1,6 @@
 import { h } from '../dom.js';
 import { url, api } from '../base.js';
-import { generatePuzzle, dailyConfig, opsToParam, OP_SYMBOL, LEVELS } from '../game/puzzle.js';
+import { generatePuzzle, dailyConfig, opsToParam, parseOps, OP_SYMBOL, LEVELS } from '../game/puzzle.js';
 import { randomSeed } from '../game/rng.js';
 import { formatMs } from '../game/scoring.js';
 import { createBoard } from '../ui/board.js';
@@ -16,9 +16,9 @@ export function todayStr() {
 
 const PRESETS = [
   { name: 'Little Sums', blurb: 'Adding to 10', size: 6, ops: ['+'], level: 1 },
-  { name: 'Mix It Up', blurb: 'Plus and minus', size: 8, ops: ['+', '-'], level: 1 },
-  { name: 'Times Tables', blurb: 'Times and divide', size: 8, ops: ['x', '/'], level: 2 },
-  { name: 'Everything', blurb: 'All four, big numbers', size: 10, ops: ['+', '-', 'x', '/'], level: 3 },
+  { name: 'Take It Away', blurb: 'Minus, small numbers', size: 8, ops: ['-'], level: 1 },
+  { name: 'Times Tables', blurb: 'Up to 9 × 9', size: 8, ops: ['x'], level: 2 },
+  { name: 'Share It Out', blurb: 'Big board of divides', size: 10, ops: ['/'], level: 2 },
 ];
 
 function soloHref({ size, ops, level, seed }) {
@@ -29,7 +29,7 @@ export function mount(root) {
   const timers = [];
 
   // ---- hero ----
-  const demoPuzzle = generatePuzzle({ seed: 'HELLO', size: 6, ops: ['+', '-', 'x'], level: 1 });
+  const demoPuzzle = generatePuzzle({ seed: 'HELLO', size: 6, ops: ['+'], level: 1 });
   const demo = createBoard({ puzzle: demoPuzzle, interactive: false });
   const demoColors = ['#E85D00', '#1FA463', '#7C4DFF', '#E8458B', '#0E9AA7'];
   let di = 0;
@@ -86,7 +86,8 @@ export function mount(root) {
   }).catch(() => {});
 
   // ---- solo card ----
-  const custom = { size: 'M', ops: ['+', '-'], level: 1, seed: '', ...get('custom', {}) };
+  const custom = { size: 'M', ops: ['+'], level: 1, seed: '', ...get('custom', {}) };
+  custom.ops = parseOps(custom.ops);
   const customBtn = h('button', { class: 'btn wide', type: 'button' }, 'Make your own…');
   customBtn.addEventListener('click', () => {
     const m = modal(h('div', { class: 'stack' },

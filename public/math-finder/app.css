@@ -210,6 +210,14 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 .hud-box .k { font: 600 11px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); }
 .hud-box .v { font: 700 26px/1.1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hud-box.timer { flex: 1; align-items: center; }
+.hud-box.opbadge { flex: none; width: 52px; padding: 0; align-items: center; color: #fff; font: 700 36px/1 var(--display); }
+@media (max-width: 400px) {
+  .hud { gap: 6px; }
+  .hud-box { padding: 4px 8px; }
+  .hud-box.opbadge { width: 38px; padding: 0; font-size: 28px; }
+  .hud-box.timer .v { font-size: 26px; }
+  .hud-box .v { font-size: 22px; }
+}
 .hud-box.timer .v { font-size: 34px; }
 .hud-box.timer.urgent { background: #FFE0D6; }
 .hud-box.timer.urgent .v { color: var(--red); animation: pulse 1s infinite; }

@@ -8,7 +8,7 @@ import { generatePuzzle, normalizeConfig, configKey, configToQuery, dailyConfig,
 import { randomSeed } from '../game/rng.js';
 import { MISS_LOCK_MS, MISS_PENALTY_MS, HINT_PENALTY_MS, COMBO_WINDOW_MS, nextStreak, formatMs } from '../game/scoring.js';
 import { createBoard } from '../ui/board.js';
-import { createTray, topbar, modal, shareOrCopy } from '../ui/parts.js';
+import { createTray, topbar, modal, shareOrCopy, opBadge } from '../ui/parts.js';
 import { sfx, haptic, confetti, floatText, toast } from '../ui/fx.js';
 import { get, set, recordFind, recordGame, playerName, uid } from '../store.js';
 import { navigate } from '../app.js';
@@ -70,6 +70,7 @@ export function mount(root, { daily, query }) {
     h('div', { class: 'game' },
       h('div', { class: 'game-main' },
         h('div', { class: 'hud' },
+          opBadge(cfg.ops[0]),
           h('div', { class: 'hud-box timer' }, h('div', { class: 'k' }, 'Time'), timerV),
           h('div', { class: 'hud-box' }, h('div', { class: 'k' }, 'Found'), foundV),
           comboBox),

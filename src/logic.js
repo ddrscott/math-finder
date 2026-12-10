@@ -17,7 +17,7 @@ export const TIMES = [60, 90, 180, 300, 0];
 export const MODES = ['race', 'claim'];
 
 export function defaultSettings() {
-  return { mode: 'race', size: 'M', ops: ['+', '-'], level: 1, time: 180, seed: '' };
+  return { mode: 'race', size: 'M', ops: ['+'], level: 1, time: 180, seed: '' };
 }
 
 export function newState(code, now) {

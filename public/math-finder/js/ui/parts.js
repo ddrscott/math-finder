@@ -2,12 +2,17 @@
 // logo, and a modal.
 
 import { h, chipGroup } from '../dom.js';
-import { OP_SYMBOL, OP_NAME, OPS, LEVELS, SIZES } from '../game/puzzle.js';
+import { OP_SYMBOL, OP_NAME, OPS, LEVELS, SIZES, parseOps } from '../game/puzzle.js';
 import { url } from '../base.js';
 import { muteButton } from './fx.js';
 
 export const OP_COLOR = { '+': '#1FA463', '-': '#0E9AA7', 'x': '#7C4DFF', '/': '#E8458B' };
 export const OP_CLASS = { '+': 'op-add', '-': 'op-sub', 'x': 'op-mul', '/': 'op-div' };
+
+// The board's one operation, big and colored, first thing in the HUD.
+export function opBadge(op) {
+  return h('div', { class: 'hud-box opbadge', style: { background: OP_COLOR[op] }, title: `Find ${OP_NAME[op].toLowerCase()} equations`, 'aria-label': `This board is all ${OP_NAME[op].toLowerCase()}` }, OP_SYMBOL[op]);
+}
 
 export function logo(small = false) {
   const mark = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="3" fill="#fff" stroke="#2A2118" stroke-width="4"/><g font-family="Fredoka, sans-serif" font-weight="700" font-size="17" text-anchor="middle" fill="#2A2118"><text x="14" y="38">4</text><text x="32" y="38">3</text><text x="50" y="38">7</text></g><rect x="6" y="20" width="52" height="24" rx="12" fill="#E85D00" fill-opacity=".18" stroke="#E85D00" stroke-width="4" transform="rotate(-4 32 32)"/></svg>`;
@@ -106,11 +111,12 @@ export function settingsForm(value, { onChange, disabled = false, fields = ['siz
     })));
   }
   if (fields.includes('ops')) {
+    v.ops = parseOps(v.ops);
     wrap.append(section('Math', chipGroup({
-      label: 'Operations', multi: true, disabled, value: v.ops,
+      label: 'Operation', disabled, value: v.ops[0],
       options: OPS.map(o => ({ value: o, cls: OP_CLASS[o], label: [h('span', { class: 'op' }, OP_SYMBOL[o]), OP_NAME[o]] })),
-      onChange: (x) => { v.ops = x; emit(); },
-    })));
+      onChange: (x) => { v.ops = [x]; emit(); },
+    }), 'One kind of math per board, so every line you find means the same thing.'));
   }
   if (fields.includes('level')) {
     wrap.append(section('Numbers', chipGroup({
@@ -141,7 +147,7 @@ export function modal(content, { onClose, dismissable = true } = {}) {
 
 export function howToPlay() {
   return h('div', { class: 'steps' },
-    h('div', { class: 'step' }, h('div', null, h('b', null, 'Spot a true equation'), h('div', { class: 'muted small' }, 'Numbers in a straight line, any direction: 4  3  7 means 4 + 3 = 7.'))),
+    h('div', { class: 'step' }, h('div', null, h('b', null, 'Spot a true equation'), h('div', { class: 'muted small' }, 'Every board uses one kind of math. On a + board, 4  3  7 in a straight line, any direction, means 4 + 3 = 7.'))),
     h('div', { class: 'step' }, h('div', null, h('b', null, 'Circle it'), h('div', { class: 'muted small' }, 'Drag from the first number to the last. Or tap one end, then the other.'))),
     h('div', { class: 'step' }, h('div', null, h('b', null, 'Collect them all'), h('div', { class: 'muted small' }, 'Quick finds build a combo. Clear the board before the clock (or your friends) do.'))));
 }

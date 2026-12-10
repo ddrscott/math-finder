@@ -8,7 +8,7 @@ import { url, api } from '../base.js';
 import { generatePuzzle, lineKey, OP_SYMBOL, LEVELS } from '../game/puzzle.js';
 import { MISS_LOCK_MS, COMBO_WINDOW_MS, formatMs } from '../game/scoring.js';
 import { createBoard } from '../ui/board.js';
-import { createTray, topbar, settingsForm, modal, shareOrCopy, howToPlay } from '../ui/parts.js';
+import { createTray, topbar, settingsForm, modal, shareOrCopy, howToPlay, opBadge } from '../ui/parts.js';
 import { sfx, haptic, confetti, floatText, toast } from '../ui/fx.js';
 import { connect } from '../net.js';
 import { set, playerName, recordFind, recordGame } from '../store.js';
@@ -224,7 +224,7 @@ export function mount(root, { match }) {
       `${MODE_INFO[r.mode].blurb} · ${r.cfg.rows}×${r.cfg.cols} ${r.cfg.ops.map(o => OP_SYMBOL[o]).join(' ')} · ${LEVELS[r.cfg.level].label} · seed ${r.cfg.seed}`);
     body.append(h('div', { class: 'game' },
       h('div', { class: 'game-main' },
-        h('div', { class: 'hud' }, timerBox, scoreBox, comboBox),
+        h('div', { class: 'hud' }, opBadge(r.cfg.ops[0]), timerBox, scoreBox, comboBox),
         h('div', { class: 'board-wrap' }, board.el, overlay),
         h('div', { class: 'tool-row' }, h('div', { class: 'emotes' }, ...EMOTES.map(e => h('button', { type: 'button', onclick: () => net?.send({ t: 'emote', e }), 'aria-label': `Send ${e}` }, e))), endBtn, showResultsBtn),
         info),

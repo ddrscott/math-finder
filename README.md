@@ -18,7 +18,9 @@ to play.
 | `/math-finder/classic` | The original printable worksheet, with an answer key page |
 | `/math-finder/album` | Your lifetime collection: a sticker for every math fact found |
 
-**Math:** plus, minus, times, divide, in any mix. Easy (sums to 10), Medium (sums
+**Math:** plus, minus, times, or divide, one per board. Mixed boards were tried
+and dropped: with 5 1 5 and 5 1 4 side by side you can't tell which sign a line
+is supposed to use. Old links with several ops (`ops=as`) keep the first. Easy (sums to 10), Medium (sums
 to 20, four-number sums, 9× tables), Hard (big numbers, 12× tables).
 
 **Rooms:** the host picks a mode, the clock, board size, math, difficulty, and an

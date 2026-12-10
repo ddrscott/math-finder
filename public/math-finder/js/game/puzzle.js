@@ -31,11 +31,13 @@ const MAX_CELLS = { '+': 4, '-': 3, 'x': 3, '/': 3 };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 export function opsToParam(ops) { return ops.map(o => OP_LETTER[o]).join(''); }
+// One operation per puzzle. Mixed boards were too confusing: 5 1 5 and 5 1 4
+// sit side by side and you can't tell which sign the game wants. Old links
+// with several letters (ops=as) keep the first one in OPS order.
 export function parseOps(v) {
   const list = Array.isArray(v) ? v : String(v ?? '').split('');
   const set = new Set(list.map(ch => LETTER_OP[ch]).filter(Boolean));
-  const ops = OPS.filter(o => set.has(o));
-  return ops.length ? ops : ['+'];
+  return [OPS.find(o => set.has(o)) ?? '+'];
 }
 
 export function normalizeConfig(input = {}) {
@@ -255,13 +257,13 @@ export function factOf(bond) {
 // ---- Daily puzzle ----------------------------------------------------------
 export const DAILY_EPOCH = '2026-12-01';
 const DAILY_THEMES = [
-  { name: 'Sunday Warm-up', size: 6, ops: ['+'], level: 1 },
-  { name: 'Mix-it Monday', size: 7, ops: ['+', '-'], level: 1 },
-  { name: 'Times Tuesday', size: 7, ops: ['x'], level: 2 },
-  { name: 'Wild Wednesday', size: 8, ops: ['+', '-', 'x', '/'], level: 1 },
-  { name: 'Take-away Thursday', size: 8, ops: ['+', '-'], level: 2 },
-  { name: 'Factor Friday', size: 8, ops: ['x', '/'], level: 2 },
-  { name: 'Big Board Saturday', size: 10, ops: ['+', '-', 'x', '/'], level: 2 },
+  { name: 'Sunday Sums', size: 6, ops: ['+'], level: 1 },
+  { name: 'Minus Monday', size: 7, ops: ['-'], level: 1 },
+  { name: 'Times Tuesday', size: 7, ops: ['x'], level: 1 },
+  { name: 'Way-more Wednesday', size: 8, ops: ['+'], level: 2 },
+  { name: 'Take-away Thursday', size: 8, ops: ['-'], level: 2 },
+  { name: 'Fair-share Friday', size: 8, ops: ['/'], level: 2 },
+  { name: 'Big Board Saturday', size: 10, ops: ['x'], level: 2 },
 ];
 
 export function dailyNumber(date) {

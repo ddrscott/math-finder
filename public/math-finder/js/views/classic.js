@@ -86,9 +86,9 @@ export function mount(root, { query }) {
     h('h2', null, 'Make a worksheet'),
     h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, num('Rows', 'rows'), num('Columns', 'cols')),
     h('div', { class: 'setting' }, h('div', { class: 'label' }, 'Math'), chipGroup({
-      multi: true, value: cfg.ops, label: 'Operations',
+      value: cfg.ops[0], label: 'Operation',
       options: OPS.map(o => ({ value: o, cls: OP_CLASS[o], label: [h('span', { class: 'op' }, OP_SYMBOL[o])], title: OP_NAME[o] })),
-      onChange: (v) => { cfg = normalizeConfig({ ...cfg, ops: v }); build(); },
+      onChange: (v) => { cfg = normalizeConfig({ ...cfg, ops: [v] }); build(); },
     })),
     h('div', { class: 'setting' }, h('div', { class: 'label' }, 'Numbers'), chipGroup({
       value: cfg.level, label: 'Difficulty',

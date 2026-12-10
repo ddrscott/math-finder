@@ -6,7 +6,7 @@ function room(settings = {}) {
   const st = newState('ABCD', 0);
   const a = addPlayer(st, { name: 'Ann', token: 'ta' });
   const b = addPlayer(st, { name: 'Bob', token: 'tb' });
-  st.settings = sanitizeSettings({ seed: 'TEST', size: 'S', ops: 'as', level: 1, ...settings }, st.settings);
+  st.settings = sanitizeSettings({ seed: 'TEST', size: 'S', ops: 'a', level: 1, ...settings }, st.settings);
   const r = startRound(st, 1000, 'UNUSED');
   const t0 = r.startAt;
   const bonds = generatePuzzle(r.cfg).bonds;
@@ -36,7 +36,7 @@ describe('lobby', () => {
   });
   it('sanitizes settings', () => {
     const s = sanitizeSettings({ mode: 'evil', size: 'XL', time: 7, level: 3, ops: 'md', seed: 'a b<c>' });
-    expect(s).toMatchObject({ mode: 'race', size: 'M', time: 180, level: 3, ops: ['x', '/'], seed: 'ABC' });
+    expect(s).toMatchObject({ mode: 'race', size: 'M', time: 180, level: 3, ops: ['x'], seed: 'ABC' });
   });
   it('idle players can be forgotten, but not mid-round', () => {
     const { st, b } = room();

@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { generatePuzzle, normalizeConfig, lineKey, lineBetween, checkBond, scanBonds, dailyConfig, dailyNumber, parseOps, opsToParam, configToQuery, factOf } from '../public/math-finder/js/game/puzzle.js';
 import { findPoints, comboMult, nextStreak, formatMs, finishBonus } from '../public/math-finder/js/game/scoring.js';
 
-const OPSETS = [['+'], ['+', '-'], ['x'], ['x', '/'], ['+', '-', 'x', '/']];
+const OPSETS = [['+'], ['-'], ['x'], ['/']];
 
 describe('puzzle generation', () => {
   it('is deterministic for the same config', () => {
-    const a = generatePuzzle({ seed: 'ABC', size: 8, ops: ['+', 'x'], level: 2 });
-    const b = generatePuzzle(JSON.parse(JSON.stringify({ seed: 'abc', size: 8, ops: ['x', '+'], level: 2 })));
+    const a = generatePuzzle({ seed: 'ABC', size: 8, ops: ['x'], level: 2 });
+    const b = generatePuzzle(JSON.parse(JSON.stringify({ seed: 'abc', size: 8, ops: 'm', level: 2 })));
     expect(b.grid).toEqual(a.grid);
     expect(b.bonds.map(x => x.key)).toEqual(a.bonds.map(x => x.key));
   });
@@ -32,9 +32,11 @@ describe('puzzle generation', () => {
   });
 
   it('finds every true line in the grid (no hidden bonds the server would reject)', () => {
-    const p = generatePuzzle({ seed: 'FULL', size: 6, ops: ['+', '-'], level: 1 });
-    const again = scanBonds(p.grid, ['+', '-'], { maxPlus: 3 });
-    expect(new Set(again.map(b => b.key))).toEqual(new Set(p.bonds.map(b => b.key)));
+    for (const ops of OPSETS) {
+      const p = generatePuzzle({ seed: 'FULL', size: 6, ops, level: 1 });
+      const again = scanBonds(p.grid, ops, { maxPlus: 3 });
+      expect(new Set(again.map(b => b.key))).toEqual(new Set(p.bonds.map(b => b.key)));
+    }
   });
 
   it('lands in a playable range of bonds', () => {
@@ -52,10 +54,12 @@ describe('puzzle generation', () => {
     }
   });
 
-  it('mixed boards show every op', () => {
-    const seen = new Set();
-    for (let i = 0; i < 5; i++) generatePuzzle({ seed: `M${i}`, size: 8, ops: ['+', '-', 'x', '/'], level: 2 }).bonds.forEach(b => seen.add(b.op));
-    expect([...seen].sort()).toEqual(['+', '-', '/', 'x']);
+  it('never mixes operations on one board, even when asked to', () => {
+    for (let i = 0; i < 5; i++) {
+      const p = generatePuzzle({ seed: `M${i}`, size: 8, ops: ['+', '-', 'x', '/'], level: 2 });
+      expect(p.cfg.ops).toEqual(['+']);
+      expect(new Set(p.bonds.map(b => b.op))).toEqual(new Set(['+']));
+    }
   });
 });
 
@@ -80,10 +84,11 @@ describe('helpers', () => {
     expect(checkBond('/', [5, 5, 1])).toBe(false);
   });
   it('ops round-trip through the URL', () => {
-    expect(parseOps(opsToParam(['+', '/']))).toEqual(['+', '/']);
+    expect(parseOps(opsToParam(['/']))).toEqual(['/']);
     expect(parseOps('')).toEqual(['+']);
-    const cfg = normalizeConfig({ seed: 'x y!', rows: 5, cols: 9, ops: 'asmd', level: 9 });
-    expect(cfg).toEqual({ seed: 'XY', rows: 5, cols: 9, ops: ['+', '-', 'x', '/'], level: 3 });
+    expect(parseOps('dm')).toEqual(['x']); // old multi-op links keep the first in OPS order
+    const cfg = normalizeConfig({ seed: 'x y!', rows: 5, cols: 9, ops: 'd', level: 9 });
+    expect(cfg).toEqual({ seed: 'XY', rows: 5, cols: 9, ops: ['/'], level: 3 });
     expect(normalizeConfig(Object.fromEntries(new URLSearchParams(configToQuery(cfg))))).toEqual(cfg);
   });
   it('daily config rotates themes and is numbered from the epoch', () => {
@@ -91,6 +96,7 @@ describe('helpers', () => {
     expect(dailyNumber('2026-12-09')).toBe(9);
     expect(dailyConfig('2026-12-09').seed).toBe('DAY-2026-12-09');
     expect(dailyConfig('2026-12-06').ops).toEqual(['+']); // a Sunday
+    for (let d = 1; d <= 7; d++) expect(dailyConfig(`2026-12-0${d}`).ops).toHaveLength(1);
   });
   it('factOf maps bonds onto a 12x12 table', () => {
     expect(factOf({ op: 'x', values: [3, 4, 12] })).toBe('x:3,4');
