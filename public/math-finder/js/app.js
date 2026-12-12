@@ -6,6 +6,7 @@
 //   /math-finder/r/CODE      a multiplayer room
 //   /math-finder/classic     printable worksheets
 //   /math-finder/album       your lifetime collection
+//   /math-finder/rush?op=…   endless Rush / Zen for a high score
 //
 // Any page also takes ?email=…&code=… (the sign-in email's link; account.js).
 
@@ -19,6 +20,7 @@ const routes = [
   [/^\/play\/?$/, () => import('./views/solo.js')],
   [/^\/daily\/?$/, () => import('./views/solo.js'), { daily: true }],
   [/^\/r\/([A-Za-z0-9]{4})\/?$/, () => import('./views/room.js')],
+  [/^\/rush\/?$/, () => import('./views/rush.js')],
   [/^\/classic\/?$/, () => import('./views/classic.js')],
   [/^\/album\/?$/, () => import('./views/album.js')],
 ];

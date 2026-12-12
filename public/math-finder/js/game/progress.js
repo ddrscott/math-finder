@@ -18,7 +18,7 @@ export const MAX_BESTS = 3000;
 export const ARCHIVE = 'archived';
 
 const FACT = /^[+\-x/]:\d{1,2},\d{1,2}$/;
-const BEST = /^(pb-[\w|.\-+/]{1,80}|daily-\d{4}-\d{2}-\d{2})$/;
+const BEST = /^(pb-[\w|.\-+/]{1,80}|daily-\d{4}-\d{2}-\d{2}|hi-rush-[asmd]-L[1-3])$/;
 const DEVICE = /^[\w-]{1,64}$/;
 const OPS = ['+', '-', 'x', '/'];
 
@@ -43,7 +43,17 @@ export function cleanStats(raw) {
   return s;
 }
 
-function cleanBest(v) {
+// hi-* keys are high scores (higher wins); the rest are times (faster wins).
+const isScore = (k) => k.startsWith('hi-');
+export const better = (k, a, b) => (isScore(k) ? a.score > b.score : a.ms < b.ms);
+
+function cleanBest(v, k) {
+  if (isScore(k)) {
+    if (!isObj(v) || !Number.isFinite(v.score) || v.score <= 0) return null;
+    const b = { score: count(v.score), at: count(v.at) };
+    for (const f of ['finds', 'top']) if (v[f] != null) b[f] = count(v[f]);
+    return b;
+  }
   if (!isObj(v) || !Number.isFinite(v.ms) || v.ms <= 0) return null;
   const b = { ms: Math.round(v.ms), at: count(v.at) };
   if (Array.isArray(v.splits) && v.splits.length <= 200) b.splits = v.splits.map(count);
@@ -53,7 +63,7 @@ function cleanBest(v) {
 
 export function cleanBests(raw) {
   const out = {};
-  if (isObj(raw)) for (const [k, v] of Object.entries(raw)) { const b = BEST.test(k) && cleanBest(v); if (b) out[k] = b; }
+  if (isObj(raw)) for (const [k, v] of Object.entries(raw)) { const b = BEST.test(k) && cleanBest(v, k); if (b) out[k] = b; }
   return out;
 }
 
@@ -83,10 +93,10 @@ export function sumSlots(slots) {
   return { facts, stats, at };
 }
 
-// The faster time wins; a tie keeps the earlier one.
+// The faster time or higher score wins; a tie keeps the earlier one.
 export function mergeBests(a = {}, b = {}) {
   const out = { ...a };
-  for (const [k, v] of Object.entries(b)) if (!out[k] || v.ms < out[k].ms) out[k] = v;
+  for (const [k, v] of Object.entries(b)) if (!out[k] || better(k, v, out[k])) out[k] = v;
   const keys = Object.keys(out);
   if (keys.length > MAX_BESTS) {
     keys.sort((x, y) => (out[y].at || 0) - (out[x].at || 0));

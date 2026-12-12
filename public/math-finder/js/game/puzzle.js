@@ -109,7 +109,7 @@ export function bondText(op, values) {
 
 const OP_RANK = { '+': 0, '-': 1, 'x': 2, '/': 3 };
 
-function makeBondValues(op, lv, rng) {
+export function makeBondValues(op, lv, rng) {
   switch (op) {
     case '+': {
       if (rng.chance(lv.longSums)) {

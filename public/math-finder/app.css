@@ -425,3 +425,23 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 .btn.google .g { font: 800 22px/1 Arial, sans-serif; color: #4285F4; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-weight: 700; font-size: 14px; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 2px dashed var(--ink-3); }
+
+/* ---- Rush (views/rush.js) ---- */
+.board.gravity .board-cells { overflow: hidden; }
+.cell.vanish > i { animation: vanish .22s ease-in forwards; }
+.cell.land > i { animation: land .18s ease-out; }
+@keyframes vanish { to { transform: scale(.2) rotate(12deg); opacity: 0; } }
+@keyframes land { 50% { transform: scaleY(.88) translateY(6%); } }
+.rush-start { pointer-events: auto; background: var(--card); border: var(--line) solid var(--ink); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px; display: grid; gap: 12px; max-width: min(92%, 380px); text-align: center; }
+.rush-start h2 { margin: 0; }
+.rush-start .chips { justify-content: center; }
+.hud-box.timer.low .v { color: var(--red); animation: blink .5s infinite; }
+.hud-box.score .v { color: var(--orange); }
+.rush-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.rush-log li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; background: #fff; border: 2px solid var(--ink); border-radius: var(--r); font-variant-numeric: tabular-nums; }
+.rush-log li b { color: var(--orange); }
+.timebonus { color: var(--mint); }
+/* before Go, the start card takes the board's place: on a phone it's taller than the board */
+.board-wrap.prestart .board { display: none; }
+.board-wrap.prestart .board-overlay { position: static; }
+.board-wrap.prestart .rush-start { max-width: 420px; width: 100%; }

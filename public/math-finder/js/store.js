@@ -1,6 +1,6 @@
 // localStorage is shared across askscottpierce.com, so every key is prefixed.
 import { factOf } from './game/puzzle.js';
-import { isBestKey, emptyStats, sumSlots } from './game/progress.js';
+import { isBestKey, emptyStats, sumSlots, better } from './game/progress.js';
 
 const P = 'math-finder-';
 const PROGRESS = new Set(['album', 'stats', 'name', 'named']);
@@ -60,7 +60,7 @@ export function applySync({ others, bests, name }) {
   if (others) set('remote', others, { quiet: true });
   for (const [k, v] of Object.entries(bests || {})) {
     const mine = get(k);
-    if (!mine || v.ms < mine.ms) set(k, v, { quiet: true });
+    if (!mine || better(k, v, mine)) set(k, v, { quiet: true });
   }
   if (name && !get('named')) { set('name', name, { quiet: true }); set('named', true, { quiet: true }); }
 }

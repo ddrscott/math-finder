@@ -19,9 +19,9 @@ const svg = (tag, attrs = {}) => {
   return el;
 };
 
-export function createBoard({ puzzle, onSelect, onGrow, onPointer, color = '#E85D00', interactive = true }) {
+export function createBoard({ puzzle, onSelect, onGrow, onPointer, color = '#E85D00', interactive = true, gravity = false }) {
   const { rows, cols, grid } = puzzle;
-  const root = h('div', { class: 'board', tabindex: interactive ? 0 : -1, role: 'grid', 'aria-label': `Number grid, ${rows} by ${cols}` });
+  const root = h('div', { class: `board${gravity ? ' gravity' : ''}`, tabindex: interactive ? 0 : -1, role: 'grid', 'aria-label': `Number grid, ${rows} by ${cols}` });
   root.style.setProperty('--rows', rows);
   root.style.setProperty('--cols', cols);
   const cellsEl = h('div', { class: 'board-cells' });
@@ -249,6 +249,33 @@ export function createBoard({ puzzle, onSelect, onGrow, onPointer, color = '#E85
       setTimeout(() => el.classList.remove('hint'), 3200);
     },
     centerOf,
+    // Rush: the circled numbers pop away...
+    vanish(cellsList) {
+      for (const [r, c] of cellsList) cells[r][c].classList.add('vanish');
+    },
+    // ...and the board takes its new numbers, each tile sliding down the rows it
+    // fell (new ones from above the top edge, which the board clips).
+    setGrid(next, fell) {
+      setAnchor(null); clearLive(); kAnchor = null;
+      const moved = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const el = cells[r][c], v = next[r][c];
+          el.className = `cell d${String(v).length}`;
+          el.firstChild.textContent = String(v);
+          const d = fell?.[r]?.[c] || 0;
+          el.style.transition = 'none';
+          el.style.transform = d ? `translateY(${-d * 100}%)` : '';
+          if (d) moved.push([el, d]);
+        }
+      }
+      void cellsEl.offsetWidth;
+      for (const [el, d] of moved) {
+        el.style.transition = `transform ${0.16 + 0.06 * d}s cubic-bezier(.5,0,.75,0)`;
+        el.style.transform = '';
+      }
+      setTimeout(() => moved.forEach(([el]) => el.classList.add('land')), 160 + 60 * Math.max(0, ...moved.map(m => m[1])));
+    },
     setEnabled(v) { enabled = v; root.classList.toggle('locked', !v); if (!v) { drag = null; clearLive(); setAnchor(null); } },
     setMasked(v) { root.classList.toggle('masked', v); },
     setColor(c) { myColor = c; },

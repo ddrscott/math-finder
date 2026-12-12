@@ -16,6 +16,7 @@ to play.
 | `/math-finder/play?seed=…&size=…&ops=…&level=…` | Solo speed run on a seeded board |
 | `/math-finder/daily` | Today's puzzle, same for everyone, with a leaderboard |
 | `/math-finder/classic` | The original printable worksheet, with an answer key page |
+| `/math-finder/rush?op=…&level=…&mode=zen` | Rush (or Zen): an endless board, for a high score |
 | `/math-finder/album` | Your lifetime collection: a sticker for every math fact found |
 
 **Math:** plus, minus, times, or divide, one per board. Mixed boards were tried
@@ -54,6 +55,25 @@ optional seed.
 **Help:** the `?` button in every top bar opens a four-step walkthrough on a 3×3
 board (`js/ui/help.js`): a ghost pointer shows the drag on 3 2 5, you do it, then
 you find the other three. It's loaded on demand.
+
+**Rush:** an endless 7×7 board, one kind of math. Circle a line and its numbers
+pop out, the numbers above fall, and new ones roll in from the top.
+- Points: how many numbers × the biggest one (2 + 5 = 7 is 3 × 7 = 21; 9 − 5 = 4
+  is 3 × 9 = 27), times the quick-find combo.
+- Rush starts at 60 s. A find adds 2 s plus 1 s per number past three, capped at
+  2 minutes on the clock; a miss costs 3 s, a hint 5 s. *Zen* has no clock and a
+  Stop button.
+- The board never runs dry: there are always at least 3 lines to find. A clear
+  always leaves a straight run of empty cells at the top (a column's top, or one
+  cell in each of the row's or diagonal's columns), so the refill plants a fresh
+  line there. If that's not enough, each new number is picked to complete the
+  most lines, and as a last resort the whole top row rolls in fresh with room
+  for two more. Times and divide boards need that; plus rarely does.
+- Seeded like everything else: the same seed and the same finds make the same
+  boards. Engine in `js/game/rush.js` (`test/rush.test.js` clears 300 lines per
+  op and level and checks the floor), page in `js/views/rush.js`.
+- High scores are per math type and difficulty (`math-finder-hi-rush-<op>-L<n>`)
+  and sync with an account, higher wins.
 
 **Progress and accounts:** everything a player earns (album stickers, stats, solo
 and daily best times, their name) is saved in localStorage first, and the app asks

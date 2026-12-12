@@ -33,6 +33,13 @@ describe('progress sync', () => {
     expect(acct.devices.b).toMatchObject({ facts: {}, stats: { bonds: 0 } });
   });
 
+  it('keeps the higher Rush score', () => {
+    const { acct } = syncProgress(null, report('a', {}, {}, { bests: { 'hi-rush-m-L2': { score: 900, at: 1 } } }));
+    const { reply } = syncProgress(acct, report('b', {}, {}, { bests: { 'hi-rush-m-L2': { score: 400, at: 2 }, 'hi-rush-a-L1': { ms: 5 } } }));
+    expect(reply.bests['hi-rush-m-L2'].score).toBe(900);
+    expect(reply.bests['hi-rush-a-L1']).toBeUndefined();
+  });
+
   it('folds the oldest devices into an archive instead of losing them', () => {
     let acct = null;
     for (let i = 0; i <= MAX_DEVICES + 2; i++) ({ acct } = syncProgress(acct, report(`d${i}`, { '+:1,1': 1 }, { bonds: 1 }), 1000 + i));
