@@ -4,7 +4,7 @@ import { generatePuzzle, dailyConfig, opsToParam, parseOps, OP_SYMBOL, LEVELS } 
 import { randomSeed } from '../game/rng.js';
 import { formatMs } from '../game/scoring.js';
 import { createBoard } from '../ui/board.js';
-import { logo, settingsForm, modal, howToPlay, OP_COLOR } from '../ui/parts.js';
+import { logo, settingsForm, modal, howToPlay, helpButton, OP_COLOR } from '../ui/parts.js';
 import { muteButton, toast } from '../ui/fx.js';
 import { get, set, playerName, funName } from '../store.js';
 import { navigate } from '../app.js';
@@ -48,6 +48,7 @@ export function mount(root) {
   const createBtn = h('button', { class: 'btn primary big wide', type: 'button' }, 'Start a room');
   createBtn.addEventListener('click', async () => {
     set('name', nameIn.value.trim().slice(0, 16) || funName());
+    set('named', true);
     createBtn.disabled = true;
     createBtn.textContent = 'Making a room…';
     try {
@@ -67,6 +68,7 @@ export function mount(root) {
     const code = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 4) { codeIn.focus(); return; }
     set('name', nameIn.value.trim().slice(0, 16) || funName());
+    set('named', true);
     const res = await fetch(api(`/api/rooms/${code}`)).catch(() => null);
     if (!res || !res.ok) { toast(`No room called ${code}. Check the code?`); return; }
     navigate(`/r/${code}`);
@@ -105,7 +107,7 @@ export function mount(root) {
   const albumStats = get('stats', { bonds: 0 });
 
   root.append(h('div', { class: 'page' },
-    h('header', { class: 'topbar' }, logo(), h('div', { class: 'grow' }), muteButton()),
+    h('header', { class: 'topbar' }, logo(), h('div', { class: 'grow' }), helpButton(), muteButton()),
     h('section', { class: 'home-hero' },
       h('div', null,
         h('h1', null, 'Find the ', h('span', { class: 'accent' }, 'hidden math'), '.'),

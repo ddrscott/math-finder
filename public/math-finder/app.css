@@ -165,12 +165,15 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 .board.masked .cell > i::after { content: '?'; color: var(--ink-3); position: absolute; }
 .board.locked { cursor: not-allowed; }
 .board-ink { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); pointer-events: none; overflow: visible; }
-.ring { fill-opacity: .2; stroke-width: .085; stroke-linecap: round; }
+.ring { fill-opacity: 0; stroke-width: .1; stroke-linecap: round; }
 .ring.draw { stroke-dasharray: 1; animation: draw .35s ease-out forwards; }
-.ring.live { fill-opacity: .14; stroke-dasharray: .2 .12; }
-.ring.pending { fill-opacity: .1; stroke-dasharray: .12 .1; animation: march .6s linear infinite; }
+.ring.live { stroke-dasharray: .2 .12; }
+.ring.pending { stroke-dasharray: .12 .1; animation: march .6s linear infinite; }
 .ring.ghost { fill-opacity: 0; stroke: var(--ink-3); stroke-dasharray: .14 .1; stroke-width: .06; }
-.ring.miss { stroke: var(--red); fill: var(--red); animation: missfade .55s ease-out forwards; }
+.ring.miss { stroke: var(--red); fill: var(--red); fill-opacity: .2; animation: missfade .55s ease-out forwards; }
+.ring.peerline { stroke-dasharray: .14 .1; stroke-width: .07; opacity: .75; }
+.peer text { font-family: var(--display); font-weight: 700; }
+.peer circle, .peer text { transition: cx .1s linear, cy .1s linear, x .1s linear, y .1s linear; }
 .ring.focus { stroke-width: .14; animation: blink .4s 3; }
 .kcursor { fill: none; stroke: var(--orange); stroke-width: .07; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -185,6 +188,15 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   pointer-events: none; z-index: 3;
 }
+.endnote {
+  font: 700 clamp(34px, 9vw, 64px) var(--display); color: #fff; background: var(--orange);
+  border: var(--line) solid var(--ink); border-radius: var(--r); box-shadow: var(--shadow);
+  padding: 6px 20px; animation: cd .5s ease-out; transform: rotate(-3deg);
+}
+.help-dots { display: flex; gap: 6px; }
+.help-dots span { width: 22px; height: 6px; border-radius: 2px; background: var(--paper-2); border: 1.5px solid var(--ink); }
+.help-dots span.on { background: var(--orange); }
+.help-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .countdown-num {
   font: 700 clamp(80px, 26vw, 180px) var(--display); color: var(--orange);
   -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink);

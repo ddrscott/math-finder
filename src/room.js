@@ -135,6 +135,18 @@ export class GameRoom extends DurableObject {
         if (!isHost || (phase !== 'playing' && phase !== 'countdown')) return;
         endRound(st, now);
         break;
+      // Live pointers, so a shared board feels alive. Relayed, never stored, and
+      // only in a shared race: side by side, a pointer would give away finds.
+      case 'cur': {
+        if (phase !== 'playing' || !isShared(st.round.mode)) return;
+        const p = msg.p == null ? null : point(msg.p);
+        const out = JSON.stringify({ t: 'cur', pid, p, a: p && cell(msg.a), b: p && cell(msg.b) });
+        for (const other of this.ctx.getWebSockets()) {
+          if (other === ws) continue;
+          try { other.send(out); } catch { /* gone */ }
+        }
+        return;
+      }
       case 'emote': {
         if (!EMOTES.includes(msg.e)) return;
         this.broadcast({ t: 'emote', pid, e: msg.e });
@@ -224,6 +236,13 @@ export class GameRoom extends DurableObject {
   send(ws, obj) {
     try { ws.send(JSON.stringify(obj)); } catch { /* gone */ }
   }
+}
+
+function point(v) {
+  if (!Array.isArray(v) || v.length !== 2) return null;
+  const [x, y] = v.map(Number);
+  return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x <= 20 && y <= 20
+    ? [Math.round(x * 100) / 100, Math.round(y * 100) / 100] : null;
 }
 
 function cell(v) {

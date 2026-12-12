@@ -5,6 +5,7 @@ import { h, chipGroup } from '../dom.js';
 import { OP_SYMBOL, OP_NAME, OPS, LEVELS, SIZES, parseOps } from '../game/puzzle.js';
 import { url } from '../base.js';
 import { muteButton } from './fx.js';
+import { set, funName } from '../store.js';
 
 export const OP_COLOR = { '+': '#1FA463', '-': '#0E9AA7', 'x': '#7C4DFF', '/': '#E8458B' };
 export const OP_CLASS = { '+': 'op-add', '-': 'op-sub', 'x': 'op-mul', '/': 'op-div' };
@@ -25,7 +26,41 @@ export function topbar(title, ...right) {
     logo(true),
     h('div', { class: 'title grow' }, title),
     ...right,
+    helpButton(),
     muteButton());
+}
+
+export function helpButton() {
+  const b = h('button', { class: 'btn icon', type: 'button', title: 'How to play', 'aria-label': 'How to play' }, '?');
+  // loaded on demand: it's only needed when asked, and help.js imports this file
+  b.addEventListener('click', () => import('./help.js').then(m => m.openHelp()));
+  return b;
+}
+
+// First time in a room: ask for a name before taking a seat, with a dice roll
+// for kids who'd rather be a Cosmic Narwhal. Resolves with the name.
+export function askName({ initial = '' } = {}) {
+  return new Promise((resolve) => {
+    const inp = h('input', { class: 'input', value: initial, maxlength: 16, placeholder: 'Type your name', 'aria-label': 'Your name', autocomplete: 'nickname', enterkeyhint: 'go' });
+    const dice = h('button', { class: 'btn icon', type: 'button', title: 'Random name', 'aria-label': 'Random name' }, '🎲');
+    dice.addEventListener('click', () => { inp.value = funName(); inp.focus(); });
+    const form = h('form', { class: 'stack' },
+      h('h2', null, 'What’s your name?'),
+      h('p', { class: 'muted', style: { margin: 0 } }, 'Your friends see it on the scoreboard. Roll the dice for a silly one.'),
+      h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, inp, dice),
+      h('button', { class: 'btn primary big wide', type: 'submit' }, 'Let’s play!'));
+    let m = null;
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = inp.value.trim().slice(0, 16) || funName();
+      set('name', name);
+      set('named', true);
+      m.close();
+      resolve(name);
+    });
+    m = modal(form, { dismissable: false });
+    setTimeout(() => inp.focus(), 50);
+  });
 }
 
 // The collection: every bond on the board as a slot, filled in when found.

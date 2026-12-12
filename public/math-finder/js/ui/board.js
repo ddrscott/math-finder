@@ -5,7 +5,9 @@
 //   tap   — tap one end, then tap the other end
 //   keys  — arrows move, Enter/Space marks the first end, then the last; Esc cancels
 // onSelect(a, b) receives the two endpoints as [row, col]; the caller decides
-// whether it's a bond.
+// whether it's a bond. onPointer({ p, a, b }) reports where the pointer is (p in
+// board units, fractional) and the drag in progress, or null when it leaves, so a
+// room can show it to the other players. showPeer() draws theirs.
 
 import { h } from '../dom.js';
 import { lineBetween } from '../game/puzzle.js';
@@ -17,7 +19,7 @@ const svg = (tag, attrs = {}) => {
   return el;
 };
 
-export function createBoard({ puzzle, onSelect, onGrow, color = '#E85D00', interactive = true }) {
+export function createBoard({ puzzle, onSelect, onGrow, onPointer, color = '#E85D00', interactive = true }) {
   const { rows, cols, grid } = puzzle;
   const root = h('div', { class: 'board', tabindex: interactive ? 0 : -1, role: 'grid', 'aria-label': `Number grid, ${rows} by ${cols}` });
   root.style.setProperty('--rows', rows);
@@ -34,8 +36,8 @@ export function createBoard({ puzzle, onSelect, onGrow, color = '#E85D00', inter
     }
   }
   const ink = svg('svg', { class: 'board-ink', viewBox: `0 0 ${cols} ${rows}`, preserveAspectRatio: 'none' });
-  const gFound = svg('g'), gLive = svg('g');
-  ink.append(gFound, gLive);
+  const gFound = svg('g'), gPeers = svg('g', { class: 'peers' }), gLive = svg('g');
+  ink.append(gFound, gPeers, gLive);
   root.append(cellsEl, ink);
 
   const rings = new Map();   // key -> svg element
@@ -45,6 +47,7 @@ export function createBoard({ puzzle, onSelect, onGrow, color = '#E85D00', inter
   let tapAnchor = null;
   let liveEl = null;
   let hot = [];
+  const peers = new Map(); // other players' pointers, by id
 
   // ---- geometry ----
   function ringEl(a, b, stroke, cls = '') {
@@ -151,6 +154,24 @@ export function createBoard({ puzzle, onSelect, onGrow, color = '#E85D00', inter
   root.addEventListener('pointerup', end);
   root.addEventListener('pointercancel', end);
 
+  // ---- pointer reporting (for other players to see) ----
+  if (onPointer) {
+    root.addEventListener('pointermove', (e) => {
+      if (!enabled) return;
+      const { fx, fy } = cellAt(e);
+      const a = drag?.a || tapAnchor || null;
+      const b = drag ? drag.b : null;
+      onPointer({ p: [Math.max(0, Math.min(cols, fx)), Math.max(0, Math.min(rows, fy))], a, b });
+    });
+    root.addEventListener('pointerleave', () => { if (!drag) onPointer(null); });
+    // after a drag ends (end() ran first), so the line disappears for everyone
+    root.addEventListener('pointerup', (e) => {
+      if (!enabled) return;
+      const { fx, fy } = cellAt(e);
+      onPointer(e.pointerType === 'mouse' ? { p: [fx, fy], a: tapAnchor, b: null } : (tapAnchor ? { p: [fx, fy], a: tapAnchor, b: null } : null));
+    });
+  }
+
   // ---- keyboard ----
   let cursor = null, kAnchor = null, cursorEl = null;
   function drawCursor() {
@@ -231,5 +252,28 @@ export function createBoard({ puzzle, onSelect, onGrow, color = '#E85D00', inter
     setEnabled(v) { enabled = v; root.classList.toggle('locked', !v); if (!v) { drag = null; clearLive(); setAnchor(null); } },
     setMasked(v) { root.classList.toggle('masked', v); },
     setColor(c) { myColor = c; },
+    // Another player's pointer: a dot with their name, and their drag if any.
+    showPeer(id, { color: c, name, p, a, b } = {}) {
+      let g = peers.get(id);
+      if (!p) { g?.el.remove(); peers.delete(id); return; }
+      if (!g) {
+        const el = svg('g', { class: 'peer' });
+        const line = svg('g');
+        const dot = svg('circle', { r: 0.13, fill: c, stroke: '#fff', 'stroke-width': 0.04 });
+        const label = svg('text', { 'font-size': 0.3, fill: c, stroke: '#fff', 'stroke-width': 0.08, 'paint-order': 'stroke' });
+        label.textContent = name;
+        el.append(line, dot, label);
+        gPeers.append(el);
+        g = { el, line, dot, label, timer: 0 };
+        peers.set(id, g);
+      }
+      g.dot.setAttribute('cx', p[0]); g.dot.setAttribute('cy', p[1]);
+      g.label.setAttribute('x', p[0] + 0.18); g.label.setAttribute('y', p[1] - 0.16);
+      g.line.replaceChildren();
+      if (a) g.line.append(ringEl(a, b && lineBetween(a, b) ? b : a, c, 'peerline'));
+      clearTimeout(g.timer);
+      g.timer = setTimeout(() => this.showPeer(id, {}), 3000);
+    },
+    clearPeers() { for (const id of [...peers.keys()]) this.showPeer(id, {}); },
   };
 }

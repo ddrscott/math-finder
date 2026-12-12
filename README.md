@@ -36,11 +36,24 @@ optional seed.
 - *Speed run* clock: no timer. Side by side, the first to clear the board wins.
 - Mode ids on the wire are `race` and `side`. Before 2026-12-11 they were `claim`
   (shared) and `race` (side by side); `claim` is still read as `race`.
+- In a Race you see everyone's pointer and drag live, with their name on it.
+  Pointers are relayed and never stored, and only in a shared race: side by
+  side, they would give away where a rival is circling.
+- When a round ends, the board holds for 2.5 s ("Time's up!", "Board cleared!")
+  so everyone sees the last circle land, then the missed bonds are revealed and
+  the results card opens.
 - Results declare a winner, rank everyone, and hand out awards (Quick Draw, On
   Fire, Sharpshooter, …). Wins count up per player across rounds. The host can
   run it back (a fixed seed replays the exact board) or change settings.
 - Phones can drop and come back: the room recognizes your tab by a token and
   gives you your seat, score, and (if you were host) the crown back.
+- First time in a room (say, from an invite link), you're asked "What's your
+  name?" with a dice button for a random one, before you take a seat.
+  `math-finder-named` in localStorage remembers that you've chosen.
+
+**Help:** the `?` button in every top bar opens a four-step walkthrough on a 3×3
+board (`js/ui/help.js`): a ghost pointer shows the drag on 3 2 5, you do it, then
+you find the other three. It's loaded on demand.
 
 **Scoring:** + 10, − 15, × 20, ÷ 25, plus 5 per extra number. Finding again within
 7 seconds builds a combo up to ×2. A wrong circle costs a 0.6 s cool-down in rooms,
@@ -77,9 +90,10 @@ Cloudflare Worker + Durable Objects, plain ES modules, **no build step**.
 ### Wire protocol (JSON over WebSocket)
 
 - client → server: `name`, `settings` (host), `start` (host), `find {a,b}`,
-  `end` (host), `lobby` (host), `emote`, `ping`
+  `end` (host), `lobby` (host), `emote`, `cur {p, a, b}` (pointer in board units
+  and the drag in progress, or `p: null`; ~12 a second), `ping`
 - server → client: `welcome {pid, token}`, `state` (per-player view; side-by-side finds of
-  others are withheld), `found` (round time in `at`; side by side, rivals get no `key`), `nope {reason}`, `emote`, `pong`
+  others are withheld), `found` (round time in `at`; side by side, rivals get no `key`), `nope {reason}`, `emote`, `cur {pid, p, a, b}` (shared race only), `pong`
 
 ## Develop
 

@@ -8,10 +8,10 @@ import { url, api } from '../base.js';
 import { generatePuzzle, lineKey, OP_SYMBOL, LEVELS } from '../game/puzzle.js';
 import { MISS_LOCK_MS, COMBO_WINDOW_MS, formatMs } from '../game/scoring.js';
 import { createBoard } from '../ui/board.js';
-import { createTray, topbar, settingsForm, modal, shareOrCopy, howToPlay, opBadge } from '../ui/parts.js';
+import { createTray, topbar, settingsForm, modal, shareOrCopy, howToPlay, opBadge, askName } from '../ui/parts.js';
 import { sfx, haptic, confetti, floatText, toast } from '../ui/fx.js';
 import { connect } from '../net.js';
-import { set, playerName, recordFind, recordGame } from '../store.js';
+import { get, set, playerName, recordFind, recordGame } from '../store.js';
 
 const EMOTES = ['👏', '🔥', '😱', '🤯', '😂', '🐢'];
 // race: one shared board, first circle owns it. side: everyone gets their own
@@ -68,6 +68,12 @@ export function mount(root, { match }) {
     const res = await fetch(api(`/api/rooms/${code}`)).catch(() => null);
     if (dead) return;
     if (!res || !res.ok) return showDead(`There’s no room called ${code}. It may have expired.`);
+    // New here (say, from an invite link)? Ask for a name before taking a seat.
+    if (!get('named')) {
+      titleEl.textContent = 'Joining…';
+      await askName({ initial: get('name') || '' });
+      if (dead) return;
+    }
     net = connect(code, {
       name: () => playerName(),
       token: () => sessionStorage.getItem(tokKey),
@@ -98,6 +104,7 @@ export function mount(root, { match }) {
       case 'found': onFound(m); break;
       case 'nope': onNope(m); break;
       case 'emote': onEmote(m); break;
+      case 'cur': onCur(m); break;
     }
   }
 
@@ -113,7 +120,7 @@ export function mount(root, { match }) {
       if (lastPhase === 'lobby' || lastPhase == null) clear(body);
       ensureGame();
       syncGame();
-      if (phase === 'results' && resultsShownFor !== st.round.n) showResults();
+      if (phase === 'results' && resultsShownFor !== st.round.n) endPause();
       if (phase !== 'results' && resultsModal) { resultsModal.close(); resultsModal = null; }
     }
     lastPhase = phase;
@@ -214,7 +221,7 @@ export function mount(root, { match }) {
     clear(body);
     lobbyEls = null;
     const puzzle = generatePuzzle(r.cfg);
-    const board = createBoard({ puzzle, color: myColor(), onSelect, onGrow: (n) => sfx.grow(n) });
+    const board = createBoard({ puzzle, color: myColor(), onSelect, onGrow: (n) => sfx.grow(n), onPointer: sendCur });
     const tray = createTray(puzzle, { title: isShared(r.mode) ? 'The board' : 'Your collection', onPick: (b) => board.focusRing(b.key) });
     const overlay = h('div', { class: 'board-overlay' });
     const timerBox = h('div', { class: 'hud-box timer' }, h('div', { class: 'k' }, r.time ? 'Time left' : 'Speed run'), h('div', { class: 'v' }, '–:––'));
@@ -234,7 +241,7 @@ export function mount(root, { match }) {
         h('div', { class: 'tool-row' }, h('div', { class: 'emotes' }, ...EMOTES.map(e => h('button', { type: 'button', onclick: () => net?.send({ t: 'emote', e }), 'aria-label': `Send ${e}` }, e))), endBtn, showResultsBtn),
         info),
       h('aside', { class: 'game-side' }, strip, tray.el)));
-    game = { n: r.n, puzzle, board, tray, overlay, timerBox, scoreBox, comboBox, strip, endBtn, showResultsBtn, pending: new Map(), lastCd: null, revealed: false };
+    game = { n: r.n, puzzle, board, tray, overlay, timerBox, scoreBox, comboBox, strip, endBtn, showResultsBtn, pending: new Map(), lastCd: null, revealed: false, revealReady: false, pausing: false };
     myLastFindAt = null;
   }
 
@@ -265,7 +272,7 @@ export function mount(root, { match }) {
     // drop pending rings the server has not confirmed after a while
     for (const [key, t] of g.pending) if (Date.now() - t > 4000) { g.board.unring(key); g.pending.delete(key); }
 
-    if (phase === 'results' && !g.revealed) {
+    if (phase === 'results' && g.revealReady && !g.revealed) {
       g.revealed = true;
       for (const b of g.puzzle.bonds) {
         if (!g.board.has(b.key)) { g.board.ring(b.key, b.cells, '#A8977F', { ghost: true }); g.tray.reveal(b.key); }
@@ -404,6 +411,52 @@ export function mount(root, { match }) {
       const key = lineKey(m.a, m.b);
       if (game.pending.has(key)) { game.board.unring(key); game.pending.delete(key); }
     }
+  }
+
+  // ---- live pointers (shared race only; the server enforces it too) ----
+  let curLast = 0, curTimer = 0, curNext = null;
+  function sendCur(info) {
+    if (!st?.round || !isShared(st.round.mode) || phaseNow() !== 'playing') return;
+    curNext = info;
+    const wait = 80 - (Date.now() - curLast);
+    if (wait <= 0) flushCur();
+    else if (!curTimer) curTimer = setTimeout(flushCur, wait);
+  }
+  function flushCur() {
+    curTimer = 0;
+    curLast = Date.now();
+    net?.send(curNext ? { t: 'cur', p: curNext.p, a: curNext.a, b: curNext.b } : { t: 'cur', p: null });
+  }
+  function onCur(m) {
+    if (!game || m.pid === me || phaseNow() !== 'playing') return;
+    const p = playerById(m.pid);
+    if (!p) return;
+    game.board.showPeer(m.pid, m.p ? { color: p.color, name: p.name, p: m.p, a: m.a, b: m.b } : {});
+  }
+
+  // The round just ended: hold the board for a couple of seconds so everyone
+  // sees the last circle land, then reveal what was missed and show results.
+  // Arriving straight into results (a reload) skips the wait.
+  function endPause() {
+    const g = game;
+    if (!g || g.pausing) return;
+    g.pausing = true;
+    g.board.clearPeers();
+    g.board.setEnabled(false);
+    const done = () => {
+      if (dead || game !== g || phaseNow() !== 'results') return;
+      g.revealReady = true;
+      g.overlay.replaceChildren();
+      syncGame();
+      showResults();
+    };
+    if (lastPhase !== 'playing' && lastPhase !== 'countdown') return done();
+    const r = st.round;
+    const cleared = r.results && r.results.rows.some(x => x.count === r.total) || (isShared(r.mode) && r.finds.length >= r.total);
+    const msg = r.endedAt >= r.endAt ? 'Time’s up!' : cleared ? 'Board cleared!' : 'Round over!';
+    g.overlay.replaceChildren(h('div', { class: 'endnote' }, msg));
+    sfx.tick();
+    setTimeout(done, 2500);
   }
 
   function onEmote(m) {
