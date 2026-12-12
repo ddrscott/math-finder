@@ -171,7 +171,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 .ring.pending { stroke-dasharray: .12 .1; animation: march .6s linear infinite; }
 .ring.ghost { fill-opacity: 0; stroke: var(--ink-3); stroke-dasharray: .14 .1; stroke-width: .06; }
 .ring.miss { stroke: var(--red); fill: var(--red); fill-opacity: .2; animation: missfade .55s ease-out forwards; }
-.ring.peerline { stroke-dasharray: .14 .1; stroke-width: .07; opacity: .75; }
+.ring.peerline { stroke-dasharray: .12 .1; stroke-width: .05; opacity: .5; }
+.peer { opacity: .9; }
 .peer text { font-family: var(--display); font-weight: 700; }
 .peer circle, .peer text { transition: cx .1s linear, cy .1s linear, x .1s linear, y .1s linear; }
 .ring.focus { stroke-width: .14; animation: blink .4s 3; }

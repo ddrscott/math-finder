@@ -252,23 +252,25 @@ export function createBoard({ puzzle, onSelect, onGrow, onPointer, color = '#E85
     setEnabled(v) { enabled = v; root.classList.toggle('locked', !v); if (!v) { drag = null; clearLive(); setAnchor(null); } },
     setMasked(v) { root.classList.toggle('masked', v); },
     setColor(c) { myColor = c; },
-    // Another player's pointer: a dot with their name, and their drag if any.
+    // Another player's pointer: the same one-letter dot as the scoreboard, small
+    // enough not to cover the numbers, and their drag if any. Presence matters
+    // more than names; there are only a few people in a room.
     showPeer(id, { color: c, name, p, a, b } = {}) {
       let g = peers.get(id);
       if (!p) { g?.el.remove(); peers.delete(id); return; }
       if (!g) {
         const el = svg('g', { class: 'peer' });
         const line = svg('g');
-        const dot = svg('circle', { r: 0.13, fill: c, stroke: '#fff', 'stroke-width': 0.04 });
-        const label = svg('text', { 'font-size': 0.3, fill: c, stroke: '#fff', 'stroke-width': 0.08, 'paint-order': 'stroke' });
-        label.textContent = name;
+        const dot = svg('circle', { r: 0.15, fill: c, stroke: '#2A2118', 'stroke-width': 0.03 });
+        const label = svg('text', { 'font-size': 0.19, fill: '#fff', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+        label.textContent = (Array.from(String(name || '?'))[0] || '?').toUpperCase();
         el.append(line, dot, label);
         gPeers.append(el);
         g = { el, line, dot, label, timer: 0 };
         peers.set(id, g);
       }
       g.dot.setAttribute('cx', p[0]); g.dot.setAttribute('cy', p[1]);
-      g.label.setAttribute('x', p[0] + 0.18); g.label.setAttribute('y', p[1] - 0.16);
+      g.label.setAttribute('x', p[0]); g.label.setAttribute('y', p[1] + 0.01);
       g.line.replaceChildren();
       if (a) g.line.append(ringEl(a, b && lineBetween(a, b) ? b : a, c, 'peerline'));
       clearTimeout(g.timer);
