@@ -6,7 +6,8 @@ import { formatMs } from '../game/scoring.js';
 import { createBoard } from '../ui/board.js';
 import { logo, settingsForm, modal, howToPlay, helpButton, OP_COLOR } from '../ui/parts.js';
 import { muteButton, toast } from '../ui/fx.js';
-import { get, set, playerName, funName } from '../store.js';
+import { get, set, playerName, funName, totals } from '../store.js';
+import { accountCard } from '../ui/signin.js';
 import { navigate } from '../app.js';
 
 export function todayStr() {
@@ -104,7 +105,7 @@ export function mount(root) {
       }, 'Play')));
   });
 
-  const albumStats = get('stats', { bonds: 0 });
+  const albumStats = totals().stats;
 
   root.append(h('div', { class: 'page' },
     h('header', { class: 'topbar' }, logo(), h('div', { class: 'grow' }), helpButton(), muteButton()),
@@ -141,7 +142,8 @@ export function mount(root) {
       h('a', { class: 'card preset', href: url('/album'), style: { boxShadow: 'var(--shadow)' } },
         h('b', null, '📒 Your album'), h('span', null, albumStats.bonds ? `${albumStats.bonds} bonds found so far. Fill in every math fact!` : 'Every math fact you find gets a sticker. Collect them all!')),
       h('a', { class: 'card preset', href: url('/classic'), style: { boxShadow: 'var(--shadow)' } },
-        h('b', null, '🖨️ Printable worksheets'), h('span', null, 'The classic: make a puzzle, print it, grab a pencil. Answer key included.'))),
+        h('b', null, '🖨️ Printable worksheets'), h('span', null, 'The classic: make a puzzle, print it, grab a pencil. Answer key included.')),
+      accountCard()),
     h('footer', { class: 'footer' }, 'Made by ', h('a', { href: 'https://askscottpierce.com/' }, 'Scott Pierce'), ' for his kids, and yours.')));
 
   return () => timers.forEach(clearInterval);

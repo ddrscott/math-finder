@@ -6,10 +6,13 @@
 //   /math-finder/r/CODE      a multiplayer room
 //   /math-finder/classic     printable worksheets
 //   /math-finder/album       your lifetime collection
+//
+// Any page also takes ?email=…&code=… (the sign-in email's link; account.js).
 
 import { BASE } from './base.js';
 import { clear } from './dom.js';
-import { sfx } from './ui/fx.js';
+import { sfx, toast } from './ui/fx.js';
+import { initAccount } from './account.js';
 
 const routes = [
   [/^\/?$/, () => import('./views/home.js')],
@@ -65,3 +68,4 @@ document.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
 
 addEventListener('popstate', render);
 render();
+initAccount({ toast });

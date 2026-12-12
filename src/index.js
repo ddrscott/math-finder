@@ -5,6 +5,9 @@
 import { CODE_ALPHABET } from '../public/math-finder/js/game/rng.js';
 import { isDateString } from '../public/math-finder/js/game/puzzle.js';
 
+import { handleAuth } from './auth.js';
+import { handleProgress } from './progress.js';
+
 export { GameRoom } from './room.js';
 export { DailyBoard } from './daily.js';
 
@@ -29,6 +32,16 @@ function dateIsCurrent(date) {
 }
 
 async function handleApi(request, env, sub) {
+  // A form on another site can post here, and only a same-origin page may change things.
+  if (request.method === 'POST') {
+    const origin = request.headers.get('Origin');
+    if (origin && origin !== new URL(request.url).origin) return json({ error: 'cross-origin' }, 403);
+  }
+
+  const auth = await handleAuth(request, env, sub);
+  if (auth) return auth;
+  if (sub === '/api/progress') return handleProgress(request, env);
+
   if (sub === '/api/rooms' && request.method === 'POST') {
     for (let i = 0; i < 8; i++) {
       const code = randomCode();

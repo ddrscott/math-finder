@@ -414,3 +414,14 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+/* ---- accounts (ui/signin.js) ---- */
+.account-card { gap: 8px; }
+.account-title { font: 700 17px var(--display); }
+.account-card .muted b { color: var(--ink); word-break: break-all; }
+.form-error { color: var(--red); font-weight: 700; margin: 0; min-height: 0; }
+.form-error:empty { display: none; }
+.btn.google { background: #fff; gap: 10px; text-decoration: none; }
+.btn.google .g { font: 800 22px/1 Arial, sans-serif; color: #4285F4; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-weight: 700; font-size: 14px; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 2px dashed var(--ink-3); }

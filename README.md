@@ -55,6 +55,29 @@ optional seed.
 board (`js/ui/help.js`): a ghost pointer shows the drag on 3 2 5, you do it, then
 you find the other three. It's loaded on demand.
 
+**Progress and accounts:** everything a player earns (album stickers, stats, solo
+and daily best times, their name) is saved in localStorage first, and the app asks
+the browser to keep that storage (`navigator.storage.persist()`). Signing in is
+optional and copies it to the server, so it survives a cleared browser and follows
+the player to other devices.
+- Sign in with an emailed 6-digit code (the email also has a one-tap link to
+  `/math-finder/?email=…&code=…`, which the page submits from JavaScript so mail
+  scanners can't burn it) or with Google. No passwords, no allow list. Codes are
+  limited per address and per IP so the form can't be used to spam people.
+- The "Save your progress" card is on the home and album pages
+  (`js/ui/signin.js`); `js/account.js` holds the session and syncs.
+- Sync: each browser keeps its own counters, and the account keeps one slot per
+  browser (`math-finder-uid`). Totals are the sum of the slots, so a phone and a
+  tablet add up, and a repeat sync never double counts because a slot only grows.
+  Best times keep the faster one. Rules and limits are in
+  `public/math-finder/js/game/progress.js`, shared by browser and Worker and
+  tested in `test/progress.test.js`. A change syncs 1.5 s after it happens.
+- Signing out keeps what was played on this device and drops the rest from view.
+- Server: `src/auth.js` (codes, sessions, Google), `src/progress.js`
+  (`POST /api/progress`), D1 database `math-finder-auth` (schema in
+  `migrations/`). Session cookie `mf_sid`, `Path=/math-finder`, 30 days. POSTs
+  from another origin are refused.
+
 **Scoring:** + 10, − 15, × 20, ÷ 25, plus 5 per extra number. Finding again within
 7 seconds builds a combo up to ×2. A wrong circle costs a 0.6 s cool-down in rooms,
 or +2 s in solo speed runs. Hints add 10 s. Rules live in
@@ -82,6 +105,7 @@ Cloudflare Worker + Durable Objects, plain ES modules, **no build step**.
   `startAt`/`endAt`.
 - `src/logic.js`: room rules as pure functions (`tryFind`, `endRound`, `viewFor`, …),
   unit tested without a DO.
+- `src/auth.js`, `src/progress.js`: accounts and progress sync, on D1 (see above).
 - `src/daily.js`: `DailyBoard` Durable Object, one per date. A submission lists every
   bond found; the server rebuilds the day's puzzle and only accepts a full clear.
   Times are client-reported, so it's a friendly board, not anti-cheat.
@@ -104,7 +128,24 @@ npm test         # vitest: puzzle engine, scoring, room rules
 npm run deploy   # wrangler deploy
 ```
 
-Test at `/math-finder/`, not `/`. A Node 22 script can join a room as a second
+Test at `/math-finder/`, not `/`. For accounts, `.dev.vars` needs
+`DEV_LOGIN_CODES=1` (the code shows up in the sign-in box instead of being
+emailed), and the local database needs its schema once:
+`npx wrangler d1 migrations apply math-finder-auth --local`. Restart
+`wrangler dev` after adding files, or new ones are served as the HTML shell.
+
+Before a deploy that adds a migration, apply it to production:
+`npx wrangler d1 migrations apply math-finder-auth --remote`.
+
+### Google sign-in
+
+"Continue with Google" shows only when `GOOGLE_CLIENT_ID` (a var in
+`wrangler.jsonc`) and the `GOOGLE_CLIENT_SECRET` secret are both set. In the Google
+Cloud console, make an OAuth client (type Web application) with the redirect URI
+`https://askscottpierce.com/math-finder/api/auth/google/callback` (add
+`http://localhost:8790/math-finder/api/auth/google/callback` for dev), put its ID in
+`wrangler.jsonc`, and run `npx wrangler secret put GOOGLE_CLIENT_SECRET`. The app
+asks Google only for `openid email`. A Node 22 script can join a room as a second
 player with the global `WebSocket` (see `test/logic.test.js` for the rules it
 must follow).
 
@@ -116,10 +157,10 @@ at their URL path under `public/math-finder/`; `public/index.html` is the single
 shell (served by SPA fallback for every route). `localStorage` keys are prefixed
 `math-finder-` because the origin is shared with other apps.
 
-The four places that hard-code `/math-finder`:
+The places that hard-code `/math-finder`:
 
 1. `public/math-finder/js/base.js`: `BASE`
-2. `src/index.js`: `BASE`
+2. `src/index.js` and `src/auth.js`: `BASE` (auth also uses it for the cookie path and links)
 3. `wrangler.jsonc`: `routes` and `run_worker_first`
 4. `public/index.html`: asset and manifest links (plus `manifest.webmanifest`)
 

@@ -5,7 +5,9 @@ import { h, clear, chipGroup } from '../dom.js';
 import { url } from '../base.js';
 import { OPS, OP_SYMBOL, OP_NAME } from '../game/puzzle.js';
 import { topbar, OP_CLASS, OP_COLOR } from '../ui/parts.js';
-import { get } from '../store.js';
+import { totals as lifetime } from '../store.js';
+import { accountCard } from '../ui/signin.js';
+import { navigate } from '../app.js';
 
 // axis ranges: + and − use 1..12, × and ÷ use 2..12 (×1 and ÷1 never appear)
 const RANGE = { '+': [1, 12], '-': [1, 12], 'x': [2, 12], '/': [2, 12] };
@@ -21,8 +23,8 @@ function factText(op, x, y) {
 }
 
 export function mount(root) {
-  const album = get('album', { facts: {} });
-  const stats = get('stats', { bonds: 0, games: 0, wins: 0, bestStreak: 0, byOp: {} });
+  const { facts, stats } = lifetime();
+  const album = { facts };
   const gridHost = h('div');
   const caption = h('p', { class: 'muted small' });
 
@@ -74,7 +76,11 @@ export function mount(root) {
       gridHost,
       caption,
       totalGot === 0 ? h('div', { class: 'center' }, h('p', null, 'Your album is empty. Every bond you circle adds a sticker!'), h('a', { class: 'btn primary', href: url('/') }, 'Go find some math')) : null),
-    h('p', { class: 'muted small center' }, 'Your album lives on this device.')));
+    h('div', { style: { marginTop: '18px' } }, accountCard())));
+
+  // a sync that brought in stickers from another device redraws the page
+  const redraw = (e) => { if (e.detail?.changed) navigate(location.pathname + location.search, { replace: true }); };
+  addEventListener('mf-synced', redraw);
 
   // tap support for touch screens (title tooltips don't show on phones)
   gridHost.addEventListener('click', (e) => {
@@ -82,4 +88,5 @@ export function mount(root) {
     if (f) caption.textContent = f.title;
   });
   show(firstOp);
+  return () => removeEventListener('mf-synced', redraw);
 }

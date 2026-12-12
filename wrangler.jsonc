@@ -25,5 +25,23 @@
     ]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom", "DailyBoard"] }],
+  // Accounts: sign-in codes, sessions, and each player's synced progress (src/auth.js,
+  // src/progress.js). Schema in migrations/.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "math-finder-auth",
+      "database_id": "28056559-54d4-4586-893b-591985849ab0",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": {
+    // Must be an address on a domain onboarded to Cloudflare Email Sending.
+    "EMAIL_FROM": "hey@askscottpierce.com",
+    // "Continue with Google" shows once this and the GOOGLE_CLIENT_SECRET secret are set.
+    // The redirect URI to register is https://askscottpierce.com/math-finder/api/auth/google/callback
+    "GOOGLE_CLIENT_ID": ""
+  },
   "observability": { "enabled": true }
 }
