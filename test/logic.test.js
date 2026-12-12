@@ -6,7 +6,7 @@ function room(settings = {}) {
   const st = newState('ABCD', 0);
   const a = addPlayer(st, { name: 'Ann', token: 'ta' });
   const b = addPlayer(st, { name: 'Bob', token: 'tb' });
-  st.settings = sanitizeSettings({ seed: 'TEST', size: 'S', ops: 'a', level: 1, ...settings }, st.settings);
+  st.settings = sanitizeSettings({ seed: 'TEST', size: 'S', ops: 'a', level: 1, mode: 'side', ...settings }, st.settings);
   const r = startRound(st, 1000, 'UNUSED');
   const t0 = r.startAt;
   const bonds = generatePuzzle(r.cfg).bonds;
@@ -37,6 +37,8 @@ describe('lobby', () => {
   it('sanitizes settings', () => {
     const s = sanitizeSettings({ mode: 'evil', size: 'XL', time: 7, level: 3, ops: 'md', seed: 'a b<c>' });
     expect(s).toMatchObject({ mode: 'race', size: 'M', time: 180, level: 3, ops: ['x'], seed: 'ABC' });
+    expect(sanitizeSettings({ mode: 'claim' }).mode).toBe('race'); // old name for the shared board
+    expect(sanitizeSettings({ mode: 'side' }).mode).toBe('side');
   });
   it('idle players can be forgotten, but not mid-round', () => {
     const { st, b } = room();
@@ -44,7 +46,7 @@ describe('lobby', () => {
   });
 });
 
-describe('race', () => {
+describe('side by side', () => {
   it('rejects finds during the countdown', () => {
     const { st, a, bonds, ends } = room();
     expect(phaseOf(st, 1500)).toBe('countdown');
@@ -60,7 +62,7 @@ describe('race', () => {
     expect(st.round.stats[a.pid].misses).toBe(1);
     expect(st.round.stats[a.pid].streak).toBe(0);
   });
-  it('race view hides rivals finds until results', () => {
+  it('hides rivals finds until results', () => {
     const { st, a, b, t0, bonds, ends } = room();
     tryFind(st, a.pid, ...ends(bonds[0]), t0 + 100);
     const live = new Set([a.pid, b.pid]);
@@ -102,9 +104,12 @@ describe('race', () => {
   });
 });
 
-describe('claim', () => {
+describe('race (shared board)', () => {
+  it('is the default mode', () => {
+    expect(newState('ABCD', 0).settings.mode).toBe('race');
+  });
   it('first circle owns it; board clear ends the round', () => {
-    const { st, a, b, t0, bonds, ends } = room({ mode: 'claim' });
+    const { st, a, b, t0, bonds, ends } = room({ mode: 'race' });
     expect(tryFind(st, a.pid, ...ends(bonds[0]), t0 + 10).ok).toBe(true);
     expect(tryFind(st, b.pid, ...ends(bonds[0]), t0 + 20)).toEqual({ ok: false, reason: 'taken', by: a.pid });
     bonds.slice(1).forEach((bd, i) => tryFind(st, b.pid, ...ends(bd), t0 + 100 * (i + 2)));
@@ -112,5 +117,15 @@ describe('claim', () => {
     expect(viewFor(st, a.pid, t0 + 50, new Set([a.pid])).round.finds.length).toBe(bonds.length);
     const res = endRound(st, t0 + 99999);
     expect(res.winners).toEqual([b.pid]);
+  });
+});
+
+describe('rooms saved before the rename', () => {
+  it("a round stored as 'claim' plays as the shared board", () => {
+    const { st, a, b, t0, bonds, ends } = room({ mode: 'race' });
+    st.round.mode = 'claim';
+    expect(tryFind(st, a.pid, ...ends(bonds[0]), t0 + 10).ok).toBe(true);
+    expect(tryFind(st, b.pid, ...ends(bonds[0]), t0 + 20).reason).toBe('taken');
+    expect(viewFor(st, b.pid, t0 + 30, new Set([a.pid, b.pid])).round.finds).toHaveLength(1);
   });
 });

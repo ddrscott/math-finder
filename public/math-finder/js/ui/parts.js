@@ -123,7 +123,7 @@ export function settingsForm(value, { onChange, disabled = false, fields = ['siz
       label: 'Difficulty', disabled, value: v.level,
       options: Object.entries(LEVELS).map(([k, l]) => ({ value: Number(k), label: l.label, title: `Sums up to ${l.addMax}, times tables up to ${l.mulMax}` })),
       onChange: (x) => { v.level = x; emit(); },
-    }), 'Easy: sums to 10 · Medium: sums to 20, 4-number sums · Hard: big numbers, 12× tables'));
+    }), 'Easy: sums to 10 · Medium: sums to 20 · Hard: big numbers, 12× tables. Long sums like 1 + 1 + 1 + 1 = 4 always count.'));
   }
   if (fields.includes('seed')) {
     const inp = h('input', { class: 'input', placeholder: 'Random', value: v.seed || '', disabled, maxlength: 24, autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Puzzle seed' });

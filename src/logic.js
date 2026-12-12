@@ -2,8 +2,12 @@
 // tested without a Durable Object. Time is always passed in (`now`), never read.
 //
 // Modes:
-//   race  — everyone gets the same board and collects their own copy of every bond.
-//   claim — one shared board; the first player to circle a bond owns it.
+//   race — one shared board. The first player to circle a bond owns it, and
+//          everyone sees it go. Scarcity is the fun, so this is the default.
+//   side — side by side: everyone collects their own copy of every bond, and
+//          rivals' circles stay hidden until the results.
+// Rooms before 2026-12-11 called the shared mode 'claim' and the side-by-side
+// mode 'race'; anything that isn't 'side' plays as shared.
 // time: seconds on the clock, or 0 for "until the board is cleared" (speed run).
 
 import { generatePuzzle, normalizeConfig, lineKey, parseOps, SIZES } from '../public/math-finder/js/game/puzzle.js';
@@ -14,7 +18,8 @@ export const MAX_PLAYERS = 8;
 export const COUNTDOWN_MS = 3500;
 export const SPEEDRUN_CAP_MS = 20 * 60 * 1000;
 export const TIMES = [60, 90, 180, 300, 0];
-export const MODES = ['race', 'claim'];
+export const MODES = ['race', 'side'];
+export const isShared = (mode) => mode !== 'side';
 
 export function defaultSettings() {
   return { mode: 'race', size: 'M', ops: ['+'], level: 1, time: 180, seed: '' };
@@ -30,7 +35,8 @@ export function cleanName(name) {
 
 export function sanitizeSettings(input = {}, prev = defaultSettings()) {
   const s = { ...prev };
-  if (MODES.includes(input.mode)) s.mode = input.mode;
+  if (input.mode === 'claim') s.mode = 'race';
+  else if (MODES.includes(input.mode)) s.mode = input.mode;
   if (input.size in SIZES) s.size = input.size;
   if (input.ops != null) s.ops = parseOps(input.ops);
   if ([1, 2, 3].includes(Number(input.level))) s.level = Number(input.level);
@@ -115,7 +121,7 @@ export function tryFind(state, pid, a, b, now) {
   const bond = puzzle.byKey.get(key);
   const st = statsFor(r, pid);
   if (!bond) { st.misses++; st.streak = 0; return { ok: false, reason: 'miss' }; }
-  if (r.mode === 'claim') {
+  if (isShared(r.mode)) {
     const owner = r.finds.find(f => f.key === key);
     if (owner) return { ok: false, reason: 'taken', by: owner.pid };
   } else if (r.finds.some(f => f.key === key && f.pid === pid)) {
@@ -127,7 +133,7 @@ export function tryFind(state, pid, a, b, now) {
   let pts = findPoints(bond, st.streak);
   st.count++;
   let bonus = 0;
-  if (r.mode === 'race' && st.count === r.total) {
+  if (!isShared(r.mode) && st.count === r.total) {
     st.finishedAt = now;
     if (r.time) bonus = finishBonus(r.endAt - now);
   }
@@ -137,19 +143,19 @@ export function tryFind(state, pid, a, b, now) {
   return { ok: true, find };
 }
 
-// Should the round end early? claim: board cleared. race: every connected player finished.
+// Should the round end early? Shared: board cleared. Side by side: every connected player finished.
 export function shouldEnd(state, now, connected) {
   const r = state.round;
   if (!r || r.endedAt) return false;
   if (now >= r.endAt) return true;
-  if (r.mode === 'claim') return r.finds.length >= r.total;
+  if (isShared(r.mode)) return r.finds.length >= r.total;
   const active = [...connected].filter(p => state.players[p]);
   return active.length > 0 && active.every(p => r.stats[p]?.finishedAt != null);
 }
 
 export function rankings(state) {
   const r = state.round;
-  const speed = r.mode === 'race' && !r.time;
+  const speed = !isShared(r.mode) && !r.time;
   const pids = new Set([...Object.keys(r.stats).map(Number)]);
   const rows = [...pids].filter(pid => state.players[pid]).map(pid => {
     const st = r.stats[pid];
@@ -168,7 +174,7 @@ export function endRound(state, now) {
   r.endedAt = Math.min(now, r.endAt);
   const rows = rankings(state);
   const top = rows[0];
-  const speed = r.mode === 'race' && !r.time;
+  const speed = !isShared(r.mode) && !r.time;
   let winners = [];
   if (top && top.count > 0) {
     winners = rows.filter(x => speed
@@ -184,7 +190,7 @@ export function backToLobby(state) {
   state.round = null;
 }
 
-// What one player is allowed to see. In a race, other players' finds stay
+// What one player is allowed to see. Side by side, other players' finds stay
 // hidden until the results, so nobody can peek at where a rival circled.
 export function viewFor(state, pid, now, connected) {
   const r = state.round;
@@ -201,7 +207,7 @@ export function viewFor(state, pid, now, connected) {
   }).sort((a, b) => a.pid - b.pid);
   let round = null;
   if (r) {
-    const showAll = r.mode === 'claim' || phase === 'results';
+    const showAll = isShared(r.mode) || phase === 'results';
     round = {
       n: r.n, cfg: r.cfg, mode: r.mode, time: r.time, total: r.total,
       startAt: r.startAt, endAt: r.endAt, endedAt: r.endedAt,

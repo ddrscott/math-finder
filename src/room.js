@@ -8,7 +8,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { randomSeed } from '../public/math-finder/js/game/rng.js';
 import {
   newState, addPlayer, removePlayerIfIdle, electHost, phaseOf, sanitizeSettings, cleanName,
-  startRound, tryFind, shouldEnd, endRound, backToLobby, viewFor,
+  startRound, tryFind, shouldEnd, endRound, backToLobby, viewFor, isShared,
 } from './logic.js';
 
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000;   // an idle room's code expires
@@ -149,7 +149,7 @@ export class GameRoom extends DurableObject {
           if (res.reason === 'phase') return;
           break; // misses change stats; persist below
         }
-        this.broadcast({ t: 'found', ...res.find, ...(st.round.mode === 'race' ? { key: undefined } : {}) }, pid, res.find);
+        this.broadcast({ ...foundMsg(res.find), ...(isShared(st.round.mode) ? {} : { key: undefined }) }, pid, res.find);
         if (shouldEnd(st, now, this.connected())) endRound(st, now);
         break;
       }
@@ -209,11 +209,11 @@ export class GameRoom extends DurableObject {
     }
   }
 
-  // `found` events: the finder always gets the key; in a race, rivals only learn
+  // `found` events: the finder always gets the key; side by side, rivals only learn
   // that someone scored, not where.
   broadcast(obj, finderPid, fullFind) {
     const s = JSON.stringify(obj);
-    const full = fullFind ? JSON.stringify({ t: 'found', ...fullFind }) : null;
+    const full = fullFind ? JSON.stringify(foundMsg(fullFind)) : null;
     for (const ws of this.ctx.getWebSockets()) {
       const pid = ws.deserializeAttachment()?.pid;
       if (pid == null) continue;
@@ -230,4 +230,10 @@ function cell(v) {
   if (!Array.isArray(v) || v.length !== 2) return null;
   const [r, c] = v.map(Number);
   return Number.isInteger(r) && Number.isInteger(c) && r >= 0 && c >= 0 && r < 20 && c < 20 ? [r, c] : null;
+}
+
+// A find carries its own `t` (ms into the round), which would clobber the
+// message type if spread after it. Send the round time as `at` instead.
+function foundMsg(find) {
+  return { ...find, at: find.t, t: 'found' };
 }

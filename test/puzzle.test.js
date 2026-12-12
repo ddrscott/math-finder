@@ -34,7 +34,7 @@ describe('puzzle generation', () => {
   it('finds every true line in the grid (no hidden bonds the server would reject)', () => {
     for (const ops of OPSETS) {
       const p = generatePuzzle({ seed: 'FULL', size: 6, ops, level: 1 });
-      const again = scanBonds(p.grid, ops, { maxPlus: 3 });
+      const again = scanBonds(p.grid, ops);
       expect(new Set(again.map(b => b.key))).toEqual(new Set(p.bonds.map(b => b.key)));
     }
   });
@@ -47,11 +47,24 @@ describe('puzzle generation', () => {
     }
   });
 
-  it('easy boards have no 4-number sums', () => {
-    for (let i = 0; i < 20; i++) {
-      const p = generatePuzzle({ seed: `E${i}`, size: 8, ops: ['+'], level: 1 });
-      expect(p.bonds.every(b => b.cells.length === 3)).toBe(true);
-    }
+  it('long sums count at any level, any length', () => {
+    const grid = [
+      [1, 1, 1, 1, 4, 9],
+      [9, 9, 9, 9, 9, 9],
+      [9, 9, 9, 9, 9, 9],
+      [9, 9, 9, 9, 9, 9],
+      [9, 9, 9, 9, 9, 9],
+      [9, 9, 9, 9, 9, 9],
+    ];
+    const texts = scanBonds(grid, ['+']).map(b => b.text);
+    expect(texts).toContain('1 + 1 + 1 + 1 = 4');
+    let long = 0;
+    for (let i = 0; i < 20; i++) long += generatePuzzle({ seed: `E${i}`, size: 8, ops: ['+'], level: 1 }).bonds.filter(b => b.cells.length > 3).length;
+    expect(long).toBeGreaterThan(0);
+  });
+
+  it('crowded easy boards stay under the cap', () => {
+    for (let i = 0; i < 20; i++) expect(generatePuzzle({ seed: `C${i}`, size: 10, ops: ['+'], level: 1 }).total).toBeLessThanOrEqual(36);
   });
 
   it('never mixes operations on one board, even when asked to', () => {
@@ -75,7 +88,8 @@ describe('helpers', () => {
   it('checkBond rules', () => {
     expect(checkBond('+', [4, 3, 7])).toBe(true);
     expect(checkBond('+', [1, 2, 3, 6])).toBe(true);
-    expect(checkBond('+', [1, 2, 3, 6], 3)).toBe(false);
+    expect(checkBond('+', [1, 1, 1, 1, 4])).toBe(true);
+    expect(checkBond('+', [1, 1, 1, 1, 5])).toBe(false);
     expect(checkBond('-', [7, 3, 4])).toBe(true);
     expect(checkBond('-', [7, 7, 0])).toBe(false);
     expect(checkBond('x', [3, 4, 12])).toBe(true);

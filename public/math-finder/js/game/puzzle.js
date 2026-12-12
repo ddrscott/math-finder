@@ -20,13 +20,14 @@ const LETTER_OP = { a: '+', s: '-', m: 'x', d: '/', '+': '+', '-': '-', x: 'x', 
 
 export const SIZES = { S: 6, M: 8, L: 10 };
 export const LEVELS = {
-  1: { label: 'Easy', addMax: 10, mulMax: 5, longSums: false },
-  2: { label: 'Medium', addMax: 20, mulMax: 9, longSums: true },
-  3: { label: 'Hard', addMax: 40, mulMax: 12, longSums: true },
+  1: { label: 'Easy', addMax: 10, mulMax: 5, longSums: 0.15 },
+  2: { label: 'Medium', addMax: 20, mulMax: 9, longSums: 0.3 },
+  3: { label: 'Hard', addMax: 40, mulMax: 12, longSums: 0.3 },
 };
 
 export const DIRS = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
-const MAX_CELLS = { '+': 4, '-': 3, 'x': 3, '/': 3 };
+// A sum can run as long as the line does: 1 1 1 1 4 is 1 + 1 + 1 + 1 = 4.
+const MAX_CELLS = { '+': 15, '-': 3, 'x': 3, '/': 3 };
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -85,9 +86,9 @@ export function lineBetween(a, b) {
   return cells;
 }
 
-export function checkBond(op, v, maxPlus = MAX_CELLS['+']) {
+export function checkBond(op, v) {
   const n = v.length;
-  if (n < 3 || n > (op === '+' ? maxPlus : MAX_CELLS[op])) return false;
+  if (n < 3 || n > MAX_CELLS[op]) return false;
   switch (op) {
     case '+': {
       let sum = 0;
@@ -111,11 +112,15 @@ const OP_RANK = { '+': 0, '-': 1, 'x': 2, '/': 3 };
 function makeBondValues(op, lv, rng) {
   switch (op) {
     case '+': {
-      if (lv.longSums && rng.chance(0.25)) {
-        const c = rng.int(4, lv.addMax);
-        const a = rng.int(1, c - 2);
-        const b = rng.int(1, c - a - 1);
-        return [a, b, c - a - b, c];
+      if (rng.chance(lv.longSums)) {
+        // 3 or 4 addends: split the total into positive parts
+        const parts = rng.chance(0.7) ? 3 : 4;
+        const c = rng.int(parts, Math.max(parts, lv.addMax));
+        const vals = [];
+        let left = c;
+        for (let k = parts; k > 1; k--) { const x = rng.int(1, left - (k - 1)); vals.push(x); left -= x; }
+        vals.push(left);
+        return [...vals, c];
       }
       const c = rng.int(3, lv.addMax);
       const a = rng.int(1, c - 1);
@@ -178,9 +183,9 @@ function plant(cfg, lv, rng, target) {
 // (4 3 7 is 4 + 3 = 7 one way and 7 − 3 = 4 the other), but it is ONE bond with
 // one canonical reading: the way it was planted, or a seeded pick for a line
 // that happened by accident. Either drag direction still finds it.
-export function scanBonds(grid, ops, { maxPlus = MAX_CELLS['+'], planted = new Map(), salt = '' } = {}) {
+export function scanBonds(grid, ops, { planted = new Map(), salt = '' } = {}) {
   const rows = grid.length, cols = grid[0].length;
-  const maxLen = Math.max(...ops.map(o => (o === '+' ? maxPlus : MAX_CELLS[o])));
+  const maxLen = Math.max(...ops.map(o => MAX_CELLS[o]));
   const readings = new Map();
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -191,7 +196,7 @@ export function scanBonds(grid, ops, { maxPlus = MAX_CELLS['+'], planted = new M
           const cells = [], values = [];
           for (let k = 0; k < len; k++) { cells.push([r + dr * k, c + dc * k]); values.push(grid[r + dr * k][c + dc * k]); }
           for (const op of ops) {
-            if (!checkBond(op, values, maxPlus)) continue;
+            if (!checkBond(op, values)) continue;
             const key = lineKey(cells[0], cells[len - 1]);
             if (!readings.has(key)) readings.set(key, []);
             readings.get(key).push({ key, op, cells, values, text: bondText(op, values) });
@@ -220,16 +225,17 @@ export function generatePuzzle(input) {
   const rng = makeRng(key);
   const lv = LEVELS[cfg.level];
   const cellCount = cfg.rows * cfg.cols;
-  const target = Math.max(4, Math.round(cellCount / 6));
+  let target = Math.max(4, Math.round(cellCount / 6));
   const lo = Math.round(target * 0.8), hi = Math.max(lo + 2, Math.round(cellCount * 0.36));
-  const maxPlus = lv.longSums ? 4 : 3;
   const miss = (n) => (n < lo ? lo - n : n > hi ? n - hi : 0);
   let best = null;
   for (let attempt = 0; attempt < 16; attempt++) {
     const { grid, planted } = plant(cfg, lv, rng, target);
-    const bonds = scanBonds(grid, cfg.ops, { maxPlus, planted, salt: key });
+    const bonds = scanBonds(grid, cfg.ops, { planted, salt: key });
     if (!best || miss(bonds.length) < miss(best.bonds.length)) best = { grid, bonds };
     if (miss(bonds.length) === 0) break;
+    // Small numbers on a big board line up by accident; plant fewer next time.
+    if (bonds.length > hi) target = Math.max(2, Math.round(target * 0.75));
   }
   best.bonds.forEach((b, i) => { b.id = i; });
   const puzzle = {

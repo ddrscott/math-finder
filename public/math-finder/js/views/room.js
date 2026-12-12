@@ -14,10 +14,14 @@ import { connect } from '../net.js';
 import { set, playerName, recordFind, recordGame } from '../store.js';
 
 const EMOTES = ['👏', '🔥', '😱', '🤯', '😂', '🐢'];
+// race: one shared board, first circle owns it. side: everyone gets their own
+// copy. Old rooms may still say 'claim', which plays as race (see src/logic.js).
 const MODE_INFO = {
-  race: { name: 'Race', blurb: 'Same board for everyone. Collect every bond before your friends do.' },
-  claim: { name: 'Claim', blurb: 'One shared board. Circle it first and it’s yours!' },
+  race: { name: 'Race', blurb: 'One shared board. Circle it first and it’s yours, and gone for everyone else!' },
+  side: { name: 'Side by side', blurb: 'Everyone gets their own copy. Rivals’ circles stay secret until the end.' },
 };
+MODE_INFO.claim = MODE_INFO.race;
+const isShared = (mode) => mode !== 'side';
 
 export function mount(root, { match }) {
   const code = match[1].toUpperCase();
@@ -152,7 +156,8 @@ export function mount(root, { match }) {
     if (lobbyEls.sig !== sig) {
       lobbyEls.sig = sig;
       const send = (v) => net?.send({ t: 'settings', settings: v });
-      lobbyEls.modeBtns = Object.entries(MODE_INFO).map(([k, info]) => {
+      lobbyEls.modeBtns = ['race', 'side'].map((k) => {
+        const info = MODE_INFO[k];
         const b = h('button', { type: 'button', class: 'modecard', disabled: !host }, h('b', null, info.name), h('span', null, info.blurb));
         b.dataset.mode = k;
         b.addEventListener('click', () => send({ mode: k }));
@@ -210,7 +215,7 @@ export function mount(root, { match }) {
     lobbyEls = null;
     const puzzle = generatePuzzle(r.cfg);
     const board = createBoard({ puzzle, color: myColor(), onSelect, onGrow: (n) => sfx.grow(n) });
-    const tray = createTray(puzzle, { title: r.mode === 'claim' ? 'The board' : 'Your collection', onPick: (b) => board.focusRing(b.key) });
+    const tray = createTray(puzzle, { title: isShared(r.mode) ? 'The board' : 'Your collection', onPick: (b) => board.focusRing(b.key) });
     const overlay = h('div', { class: 'board-overlay' });
     const timerBox = h('div', { class: 'hud-box timer' }, h('div', { class: 'k' }, r.time ? 'Time left' : 'Speed run'), h('div', { class: 'v' }, '–:––'));
     const scoreBox = h('div', { class: 'hud-box' }, h('div', { class: 'k' }, 'Score'), h('div', { class: 'v' }, '0'));
@@ -340,7 +345,7 @@ export function mount(root, { match }) {
       net?.send({ t: 'find', a, b }); // counts the miss for the results
       return;
     }
-    const already = st.round.finds.find(f => f.key === key && (st.round.mode === 'claim' || f.pid === me));
+    const already = st.round.finds.find(f => f.key === key && (isShared(st.round.mode) || f.pid === me));
     if (already) {
       if (already.pid === me) toast('You already got that one!');
       else { toast(`${playerById(already.pid)?.name || 'Someone'} got that one first!`); sfx.taken(); }
@@ -368,6 +373,16 @@ export function mount(root, { match }) {
       if (fresh) setTimeout(() => toast(`New album sticker: ${bond.text}`), 400);
     } else {
       sfx.theirs();
+      // Shared board: show the steal right away, with who took it.
+      const bond = m.key && game.puzzle.byKey.get(m.key);
+      const owner = playerById(m.pid);
+      if (bond && owner) {
+        game.pending.delete(m.key);
+        game.board.ring(m.key, bond.cells, owner.color);
+        game.tray.fill(m.key, owner.color, { theirs: true });
+        const p = game.board.centerOf(bond.cells[0], bond.cells.at(-1));
+        floatText(p.x, p.y, owner.name, owner.color);
+      }
       const chip = game.strip.querySelector(`[data-pid="${m.pid}"]`);
       if (chip) { chip.classList.remove('flash'); void chip.offsetWidth; chip.classList.add('flash'); }
     }
@@ -408,7 +423,7 @@ export function mount(root, { match }) {
     const firstTime = resultsShownFor !== r.n;
     resultsShownFor = r.n;
     const { rows, winners } = r.results;
-    const speed = r.mode === 'race' && !r.time;
+    const speed = !isShared(r.mode) && !r.time;
     const iWon = winners.includes(me);
     if (firstTime) {
       const mineRow = rows.find(x => x.pid === me);

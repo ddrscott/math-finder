@@ -21,15 +21,21 @@ to play.
 **Math:** plus, minus, times, or divide, one per board. Mixed boards were tried
 and dropped: with 5 1 5 and 5 1 4 side by side you can't tell which sign a line
 is supposed to use. Old links with several ops (`ops=as`) keep the first. Easy (sums to 10), Medium (sums
-to 20, four-number sums, 9× tables), Hard (big numbers, 12× tables).
+to 20, 9× tables), Hard (big numbers, 12× tables). A sum can be as long as the
+line: 1 1 1 1 4 counts as 1 + 1 + 1 + 1 = 4 at every level. Boards that come out
+crowded with accidental sums get replanted with fewer, so a board tops out at
+about a third of its cells.
 
 **Rooms:** the host picks a mode, the clock, board size, math, difficulty, and an
 optional seed.
-- *Race*: everyone gets the same board and collects their own copy of every bond.
-  Rivals' circles stay hidden until the results. Clearing the board earns
-  50 + 1 per second left.
-- *Claim*: one shared board. The first player to circle a bond owns it.
-- *Speed run* clock: no timer. In a race, the first to clear the board wins.
+- *Race* (the default): one shared board. The first player to circle a bond owns
+  it, everyone sees it go with the finder's name on it, and nobody else can take
+  it. Scarcity is the fun. The round ends when the board is cleared.
+- *Side by side*: everyone collects their own copy of every bond. Rivals' circles
+  stay hidden until the results. Clearing the board earns 50 + 1 per second left.
+- *Speed run* clock: no timer. Side by side, the first to clear the board wins.
+- Mode ids on the wire are `race` and `side`. Before 2026-12-11 they were `claim`
+  (shared) and `race` (side by side); `claim` is still read as `race`.
 - Results declare a winner, rank everyone, and hand out awards (Quick Draw, On
   Fire, Sharpshooter, …). Wins count up per player across rounds. The host can
   run it back (a fixed seed replays the exact board) or change settings.
@@ -72,8 +78,8 @@ Cloudflare Worker + Durable Objects, plain ES modules, **no build step**.
 
 - client → server: `name`, `settings` (host), `start` (host), `find {a,b}`,
   `end` (host), `lobby` (host), `emote`, `ping`
-- server → client: `welcome {pid, token}`, `state` (per-player view; race finds of
-  others are withheld), `found`, `nope {reason}`, `emote`, `pong`
+- server → client: `welcome {pid, token}`, `state` (per-player view; side-by-side finds of
+  others are withheld), `found` (round time in `at`; side by side, rivals get no `key`), `nope {reason}`, `emote`, `pong`
 
 ## Develop
 
