@@ -34,6 +34,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
+/* No swipe-back or pull-to-refresh: a sideways drag on the board kept leaving the page. */
+html { overscroll-behavior: none; }
 body {
   background: var(--paper);
   background-image: radial-gradient(rgba(42, 33, 24, .07) 1.2px, transparent 1.3px);
@@ -42,7 +44,7 @@ body {
   font: 500 17px/1.45 var(--font);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
 }
 button, input, select { font: inherit; color: inherit; }
 a { color: var(--orange); }
@@ -445,3 +447,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 .board-wrap.prestart .board { display: none; }
 .board-wrap.prestart .board-overlay { position: static; }
 .board-wrap.prestart .rush-start { max-width: 420px; width: 100%; }
+
+/* Cool-down after a burst of random circles */
+.board.cooling { opacity: .5; filter: grayscale(.6); transition: opacity .15s, filter .15s; }

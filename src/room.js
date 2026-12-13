@@ -159,7 +159,7 @@ export class GameRoom extends DurableObject {
         if (!res.ok) {
           this.send(ws, { t: 'nope', reason: res.reason, by: res.by, a, b });
           if (res.reason === 'phase') return;
-          break; // misses change stats; persist below
+          return;
         }
         this.broadcast({ ...foundMsg(res.find), ...(isShared(st.round.mode) ? {} : { key: undefined }) }, pid, res.find);
         if (shouldEnd(st, now, this.connected())) endRound(st, now);

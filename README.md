@@ -61,7 +61,7 @@ pop out, the numbers above fall, and new ones roll in from the top.
 - Points: how many numbers × the biggest one (2 + 5 = 7 is 3 × 7 = 21; 9 − 5 = 4
   is 3 × 9 = 27), times the quick-find combo.
 - Rush starts at 60 s. A find adds 2 s plus 1 s per number past three, capped at
-  2 minutes on the clock; a miss costs 3 s, a hint 5 s. *Zen* has no clock and a
+  2 minutes on the clock; a hint costs 5 s. *Zen* has no clock and a
   Stop button.
 - The board never runs dry: there are always at least 3 lines to find. A clear
   always leaves a straight run of empty cells at the top (a column's top, or one
@@ -99,8 +99,10 @@ the player to other devices.
   from another origin are refused.
 
 **Scoring:** + 10, − 15, × 20, ÷ 25, plus 5 per extra number. Finding again within
-7 seconds builds a combo up to ×2. A wrong circle costs a 0.6 s cool-down in rooms,
-or +2 s in solo speed runs. Hints add 10 s. Rules live in
+7 seconds builds a combo up to ×2. A wrong circle costs nothing in any mode (no
+time, no cool-down, no broken combo): it's usually a slip of the finger. Only a burst (3 wrong circles inside 3 s, which
+looks like random dragging) dims the board for a 2 s cool-down. Hints add 10 s. Stuck for 5 s with no find, in any mode, and the start of an
+equation glows for free (`idleHinter`), pointing at the same one until it's found. Rules live in
 `public/math-finder/js/game/scoring.js`.
 
 **Seeds:** a puzzle is a pure function of `seed + size + ops + level`. Same inputs,

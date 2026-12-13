@@ -9,8 +9,8 @@ import { h, chipGroup } from '../dom.js';
 import { url } from '../base.js';
 import { OPS, OP_SYMBOL, OP_NAME, LEVELS, parseOps, opsToParam, lineKey } from '../game/puzzle.js';
 import { randomSeed } from '../game/rng.js';
-import { MISS_LOCK_MS, COMBO_WINDOW_MS, nextStreak, comboMult, formatMs } from '../game/scoring.js';
-import { createRush, clearBond, rushPoints, timeBonus, bestKey, START_MS, MAX_CLOCK_MS, MISS_MS, HINT_MS } from '../game/rush.js';
+import { missGuard, idleHinter, COMBO_WINDOW_MS, nextStreak, comboMult, formatMs } from '../game/scoring.js';
+import { createRush, clearBond, rushPoints, timeBonus, bestKey, START_MS, MAX_CLOCK_MS, HINT_MS } from '../game/rush.js';
 import { createBoard } from '../ui/board.js';
 import { topbar, modal, shareOrCopy, opBadge, OP_CLASS } from '../ui/parts.js';
 import { sfx, haptic, confetti, floatText, toast } from '../ui/fx.js';
@@ -32,7 +32,9 @@ export function mount(root, { query }) {
 
   // ---- run state ----
   let startAt = null, deadline = 0, over = false, busy = false;
-  let score = 0, finds = 0, misses = 0, streak = 0, bestStreak = 0, lastAt = null, lockedUntil = 0;
+  let score = 0, finds = 0, streak = 0, bestStreak = 0, lastAt = null;
+  const guard = missGuard();
+  const idle = idleHinter();
   let top = null, raf = 0;
   const timers = [];
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
@@ -115,6 +117,8 @@ export function mount(root, { query }) {
     comboBox.classList.toggle('on', alive);
     comboBox.querySelector('.v').textContent = alive ? `×${comboMult(streak)}` : '×1';
     comboBox.querySelector('.bar').style.width = alive ? `${100 - (since / COMBO_WINDOW_MS) * 100}%` : '0';
+    const nudge = !over && !busy && idle.due(now, () => state.bonds);
+    if (nudge) board.hint(nudge.cells[0]);
     if (!over) raf = requestAnimationFrame(loop);
   }
 
@@ -129,15 +133,15 @@ export function mount(root, { query }) {
     if (startAt == null || over || busy) return;
     const now = performance.now();
     if (tooShort) { toast('A line needs at least 3 numbers.'); return; }
-    if (now < lockedUntil) return;
+    if (guard.locked(now)) return;
     const bond = state.byKey.get(lineKey(a, b));
     if (!bond) {
-      misses++; streak = 0; lockedUntil = now + MISS_LOCK_MS;
-      board.miss(a, b); sfx.miss(); haptic([20, 40, 20]);
-      addTime(-MISS_MS, board.centerOf(a, b));
+      board.miss(a, b); sfx.miss(); haptic(10);
+      const cool = guard.miss(now);
+      if (cool) { board.coolDown(cool); toast('Whoa, slow down! Look first, then circle. 🐢'); }
       return;
     }
-    streak = nextStreak(streak, lastAt, now); lastAt = now;
+    streak = nextStreak(streak, lastAt, now); lastAt = now; idle.reset(now);
     bestStreak = Math.max(bestStreak, streak);
     const pts = rushPoints(bond, streak);
     score += pts; finds++;
@@ -195,7 +199,7 @@ export function mount(root, { query }) {
       h('div', { class: 'winner' }, h('span', { class: 'trophy' }, isBest ? '🏆' : '⚡'), h('h2', null, isBest ? (best ? 'New high score!' : 'First high score!') : zen ? 'Nice session!' : 'Time’s up!')),
       h('div', { class: 'bigtime' }, score.toLocaleString()),
       h('p', { class: 'center muted', style: { margin: 0 } },
-        `${finds} find${finds === 1 ? '' : 's'} · ${misses} miss${misses === 1 ? '' : 'es'}`,
+        `${finds} find${finds === 1 ? '' : 's'}`,
         top ? ` · best: ${top.text} for ${top.pts}` : '',
         best && !isBest && !zen ? ` · high score ${best.score.toLocaleString()}` : ''),
       h('div', { class: 'row' },

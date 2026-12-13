@@ -108,7 +108,7 @@ export function startRound(state, now, freshSeed) {
 }
 
 function statsFor(round, pid) {
-  return (round.stats[pid] ??= { score: 0, count: 0, streak: 0, bestStreak: 0, lastAt: null, misses: 0, finishedAt: null });
+  return (round.stats[pid] ??= { score: 0, count: 0, streak: 0, bestStreak: 0, lastAt: null, finishedAt: null });
 }
 
 // Returns { ok:true, find } or { ok:false, reason: 'phase'|'miss'|'taken'|'dupe', by? }
@@ -120,7 +120,7 @@ export function tryFind(state, pid, a, b, now) {
   const key = lineKey(a, b);
   const bond = puzzle.byKey.get(key);
   const st = statsFor(r, pid);
-  if (!bond) { st.misses++; st.streak = 0; return { ok: false, reason: 'miss' }; }
+  if (!bond) return { ok: false, reason: 'miss' }; // no penalty: usually a slip
   if (isShared(r.mode)) {
     const owner = r.finds.find(f => f.key === key);
     if (owner) return { ok: false, reason: 'taken', by: owner.pid };
@@ -159,7 +159,7 @@ export function rankings(state) {
   const pids = new Set([...Object.keys(r.stats).map(Number)]);
   const rows = [...pids].filter(pid => state.players[pid]).map(pid => {
     const st = r.stats[pid];
-    return { pid, score: st.score, count: st.count, finishedAt: st.finishedAt != null ? st.finishedAt - r.startAt : null, bestStreak: st.bestStreak, misses: st.misses };
+    return { pid, score: st.score, count: st.count, finishedAt: st.finishedAt != null ? st.finishedAt - r.startAt : null, bestStreak: st.bestStreak };
   });
   const fin = (x) => (x.finishedAt == null ? Infinity : x.finishedAt);
   rows.sort(speed

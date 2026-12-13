@@ -116,7 +116,20 @@ export function createBoard({ puzzle, onSelect, onGrow, onPointer, color = '#E85
     else if (line) onSelect?.(a, b, { tooShort: true });
   }
 
+  // A short lock after a burst of random circles: dims the board and ignores drags.
+  let coolTimer = 0;
+  function coolDown(ms) {
+    root.classList.add('cooling');
+    clearTimeout(coolTimer);
+    coolTimer = setTimeout(() => root.classList.remove('cooling'), ms);
+  }
+
   // ---- pointer ----
+  // touch-action: none stops scrolling but not Safari's edge swipe-back.
+  // Cancelling the touch itself does; pointer events still fire.
+  const stopTouch = (e) => { if (e.cancelable) e.preventDefault(); };
+  root.addEventListener('touchstart', stopTouch, { passive: false });
+  root.addEventListener('touchmove', stopTouch, { passive: false });
   root.addEventListener('pointerdown', (e) => {
     if (!enabled || e.button > 0) return;
     e.preventDefault();
@@ -237,6 +250,7 @@ export function createBoard({ puzzle, onSelect, onGrow, onPointer, color = '#E85
       if (!el) return;
       el.classList.remove('focus'); void el.getBBox(); el.classList.add('focus');
     },
+    coolDown,
     miss(a, b) {
       const line = lineBetween(a, b);
       const el = ringEl(a, line ? b : a, '#E53935', 'miss');

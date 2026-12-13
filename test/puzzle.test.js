@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { generatePuzzle, normalizeConfig, lineKey, lineBetween, checkBond, scanBonds, dailyConfig, dailyNumber, parseOps, opsToParam, configToQuery, factOf } from '../public/math-finder/js/game/puzzle.js';
-import { findPoints, comboMult, nextStreak, formatMs, finishBonus } from '../public/math-finder/js/game/scoring.js';
+import { findPoints, comboMult, nextStreak, formatMs, finishBonus, missGuard, idleHinter } from '../public/math-finder/js/game/scoring.js';
 
 const OPSETS = [['+'], ['-'], ['x'], ['/']];
 
@@ -133,5 +133,34 @@ describe('scoring', () => {
     expect(finishBonus(12_900)).toBe(62);
     expect(formatMs(83_456)).toBe('1:23.4');
     expect(formatMs(5_000, { tenths: false })).toBe('0:05');
+  });
+});
+
+describe('missGuard', () => {
+  it('lets slips go and cools down a burst of random circles', () => {
+    const g = missGuard();
+    expect(g.miss(0)).toBe(0);
+    expect(g.miss(4000)).toBe(0);      // slips spread out: free
+    expect(g.miss(5000)).toBe(0);
+    expect(g.miss(6000)).toBe(2000);   // 3 inside 3 s: cool down
+    expect(g.locked(7000)).toBe(true);
+    expect(g.locked(8000)).toBe(false);
+    expect(g.miss(8100)).toBe(0);      // the count starts over
+  });
+});
+
+describe('idleHinter', () => {
+  const bonds = [{ key: 'a' }, { key: 'b' }, { key: 'c' }];
+  it('nudges after 5 quiet seconds, sticks to one bond, and resets on a find', () => {
+    const h = idleHinter(5000, () => 0.5);
+    expect(h.due(0, () => bonds)).toBe(null);          // starts the clock
+    expect(h.due(4999, () => bonds)).toBe(null);
+    expect(h.due(5000, () => bonds).key).toBe('b');
+    expect(h.due(9000, () => bonds)).toBe(null);       // waits again
+    expect(h.due(10000, () => bonds).key).toBe('b');   // same one
+    h.reset(11000);
+    expect(h.due(15000, () => bonds)).toBe(null);
+    expect(h.due(16000, () => [bonds[0], bonds[2]]).key).toBe('c'); // b got found
+    expect(h.due(99999, () => [])).toBe(null);
   });
 });

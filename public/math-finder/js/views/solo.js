@@ -6,7 +6,7 @@ import { h } from '../dom.js';
 import { url, api } from '../base.js';
 import { generatePuzzle, normalizeConfig, configKey, configToQuery, dailyConfig, lineKey, LEVELS, OP_SYMBOL } from '../game/puzzle.js';
 import { randomSeed } from '../game/rng.js';
-import { MISS_LOCK_MS, MISS_PENALTY_MS, HINT_PENALTY_MS, COMBO_WINDOW_MS, nextStreak, formatMs } from '../game/scoring.js';
+import { missGuard, idleHinter, HINT_PENALTY_MS, COMBO_WINDOW_MS, nextStreak, formatMs } from '../game/scoring.js';
 import { createBoard } from '../ui/board.js';
 import { createTray, topbar, modal, shareOrCopy, opBadge } from '../ui/parts.js';
 import { sfx, haptic, confetti, floatText, toast } from '../ui/fx.js';
@@ -37,8 +37,10 @@ export function mount(root, { daily, query }) {
   const pb = get(pbKey);
 
   // ---- run state ----
-  let startAt = null, endAt = null, penalty = 0, misses = 0, hints = 0;
-  let streak = 0, lastAt = null, lockedUntil = 0, raf = 0;
+  let startAt = null, endAt = null, penalty = 0, hints = 0;
+  let streak = 0, lastAt = null, raf = 0;
+  const guard = missGuard();
+  const idle = idleHinter();
   const found = new Set();
   const splits = [];
   const elapsed = () => (startAt == null ? 0 : (endAt ?? performance.now()) - startAt + penalty);
@@ -111,6 +113,8 @@ export function mount(root, { daily, query }) {
     comboBox.classList.toggle('on', alive);
     comboBox.querySelector('.v').textContent = alive ? `×${1 + 0.25 * Math.min(streak - 1, 4)}` : '×1';
     comboBox.querySelector('.bar').style.width = alive ? `${100 - (since / COMBO_WINDOW_MS) * 100}%` : '0';
+    const nudge = endAt == null && idle.due(performance.now(), () => puzzle.bonds.filter(b => !found.has(b.key)));
+    if (nudge) board.hint(nudge.cells[0]);
     if (endAt == null) raf = requestAnimationFrame(loop);
   }
 
@@ -118,17 +122,17 @@ export function mount(root, { daily, query }) {
     if (startAt == null || endAt != null) return;
     const now = performance.now();
     if (tooShort) { toast('A bond needs at least 3 numbers.'); return; }
-    if (now < lockedUntil) return;
+    if (guard.locked(now)) return;
     const bond = puzzle.byKey.get(lineKey(a, b));
     if (!bond) {
-      misses++; penalty += MISS_PENALTY_MS; streak = 0; lockedUntil = now + MISS_LOCK_MS;
-      board.miss(a, b); sfx.miss(); haptic([20, 40, 20]);
-      const p = board.centerOf(a, b); floatText(p.x, p.y, '+2s', '#E53935');
+      board.miss(a, b); sfx.miss(); haptic(10);
+      const cool = guard.miss(now);
+      if (cool) { board.coolDown(cool); toast('Whoa, slow down! Look first, then circle. 🐢'); }
       return;
     }
     if (found.has(bond.key)) { toast('You already got that one!'); return; }
     found.add(bond.key);
-    streak = nextStreak(streak, lastAt, now); lastAt = now;
+    streak = nextStreak(streak, lastAt, now); lastAt = now; idle.reset(now);
     board.ring(bond.key, bond.cells, ME);
     tray.fill(bond.key, ME);
     const fresh = recordFind(bond);
@@ -164,13 +168,13 @@ export function mount(root, { daily, query }) {
     board.setEnabled(false);
     const ms = Math.round(elapsed());
     const isPb = !pb || ms < pb.ms;
-    if (isPb) set(pbKey, { ms, splits, misses, hints, at: Date.now() });
+    if (isPb) set(pbKey, { ms, splits, hints, at: Date.now() });
     recordGame({ won: true, streak });
     sfx.done(); haptic([30, 50, 30, 50, 60]);
     setTimeout(() => confetti({ count: isPb ? 140 : 80 }), 150);
 
     const shareText = daily
-      ? `Math Finder Daily #${dnum} ⏱ ${formatMs(ms)}${misses ? ` · ${misses} miss${misses === 1 ? '' : 'es'}` : ' · no misses'}${hints ? ` · ${hints} hint${hints === 1 ? '' : 's'}` : ''}`
+      ? `Math Finder Daily #${dnum} ⏱ ${formatMs(ms)}${hints ? ` · ${hints} hint${hints === 1 ? '' : 's'}` : ''}`
       : `I cleared Math Finder puzzle ${cfg.seed} in ${formatMs(ms)}. Your turn!`;
     const shareLink = daily ? `${location.origin}${url('/daily')}` : location.href;
     const board10 = h('div', { class: 'stack' });
@@ -179,7 +183,7 @@ export function mount(root, { daily, query }) {
       h('div', { class: 'winner' }, h('span', { class: 'trophy' }, isPb ? '🏆' : '🎉'), h('h2', null, isPb ? (pb ? 'New personal best!' : 'Board cleared!') : 'Board cleared!')),
       h('div', { class: 'bigtime' }, formatMs(ms)),
       h('p', { class: 'center muted', style: { margin: 0 } },
-        `${puzzle.total} bonds · ${misses} miss${misses === 1 ? '' : 'es'} · ${hints} hint${hints === 1 ? '' : 's'}`,
+        `${puzzle.total} bonds · ${hints} hint${hints === 1 ? '' : 's'}`,
         pb && !isPb ? ` · best ${formatMs(pb.ms)}` : '',
         pb && isPb ? ` · ${formatMs(pb.ms - ms)} faster` : ''),
       board10,
@@ -195,7 +199,7 @@ export function mount(root, { daily, query }) {
       try {
         const res = await fetch(api(`/api/daily/${date}`), {
           method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ id: uid(), name: playerName(), ms, misses, hints, found: [...found] }),
+          body: JSON.stringify({ id: uid(), name: playerName(), ms, hints, found: [...found] }),
         });
         const d = await res.json();
         board10.replaceChildren(leaderboard(d));

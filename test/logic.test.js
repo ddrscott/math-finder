@@ -59,8 +59,7 @@ describe('side by side', () => {
     expect(tryFind(st, a.pid, ...ends(bonds[0]).reverse(), t0 + 200).reason).toBe('dupe');
     expect(tryFind(st, b.pid, ...ends(bonds[0]), t0 + 300).ok).toBe(true);
     expect(tryFind(st, a.pid, [0, 0], [0, 0], t0 + 400).reason).toBe('miss');
-    expect(st.round.stats[a.pid].misses).toBe(1);
-    expect(st.round.stats[a.pid].streak).toBe(0);
+    expect(st.round.stats[a.pid].streak).toBe(1); // a miss doesn't break the combo
   });
   it('hides rivals finds until results', () => {
     const { st, a, b, t0, bonds, ends } = room();

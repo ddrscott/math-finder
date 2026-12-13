@@ -6,7 +6,7 @@
 import { h, clear } from '../dom.js';
 import { url, api } from '../base.js';
 import { generatePuzzle, lineKey, OP_SYMBOL, LEVELS } from '../game/puzzle.js';
-import { MISS_LOCK_MS, COMBO_WINDOW_MS, formatMs } from '../game/scoring.js';
+import { missGuard, idleHinter, COMBO_WINDOW_MS, formatMs } from '../game/scoring.js';
 import { createBoard } from '../ui/board.js';
 import { createTray, topbar, settingsForm, modal, shareOrCopy, howToPlay, opBadge, askName } from '../ui/parts.js';
 import { sfx, haptic, confetti, floatText, toast } from '../ui/fx.js';
@@ -35,7 +35,6 @@ export function mount(root, { match }) {
 
   // per-round client state
   let game = null;          // { n, puzzle, board, tray, pending:Set, lastCd }
-  let lockedUntil = 0;
   let myLastFindAt = null;
   let resultsModal = null;
   let resultsShownFor = 0;
@@ -241,7 +240,7 @@ export function mount(root, { match }) {
         h('div', { class: 'tool-row' }, h('div', { class: 'emotes' }, ...EMOTES.map(e => h('button', { type: 'button', onclick: () => net?.send({ t: 'emote', e }), 'aria-label': `Send ${e}` }, e))), endBtn, showResultsBtn),
         info),
       h('aside', { class: 'game-side' }, strip, tray.el)));
-    game = { n: r.n, puzzle, board, tray, overlay, timerBox, scoreBox, comboBox, strip, endBtn, showResultsBtn, pending: new Map(), lastCd: null, revealed: false, revealReady: false, pausing: false };
+    game = { n: r.n, puzzle, board, tray, overlay, timerBox, scoreBox, comboBox, strip, endBtn, showResultsBtn, pending: new Map(), idle: idleHinter(), lastCd: null, revealed: false, revealReady: false, pausing: false };
     myLastFindAt = null;
   }
 
@@ -329,6 +328,11 @@ export function mount(root, { match }) {
         g.comboBox.classList.toggle('on', alive);
         g.comboBox.querySelector('.v').textContent = alive ? `×${1 + 0.25 * Math.min(streak - 1, 4)}` : '×1';
         g.comboBox.querySelector('.bar').style.width = alive ? `${100 - (since / COMBO_WINDOW_MS) * 100}%` : '0';
+        const nudge = g.idle.due(Date.now(), () => {
+          const done = new Set(r.finds.filter(f => isShared(r.mode) || f.pid === me).map(f => f.key));
+          return g.puzzle.bonds.filter(b => !done.has(b.key) && !g.pending.has(b.key));
+        });
+        if (nudge) g.board.hint(nudge.cells[0]);
       } else if (phase === 'results') {
         g.timerBox.classList.remove('urgent');
         v.textContent = r.time ? '0:00' : formatMs((r.endedAt ?? r.endAt) - r.startAt);
@@ -339,17 +343,18 @@ export function mount(root, { match }) {
   }
 
   // ---- circling ----
+  const guard = missGuard();
   function onSelect(a, b, { tooShort } = {}) {
     if (!game || phaseNow() !== 'playing') return;
     if (tooShort) { toast('A bond needs at least 3 numbers.'); return; }
     const t = Date.now();
-    if (t < lockedUntil) return;
+    if (guard.locked(t)) return;
     const key = lineKey(a, b);
     const bond = game.puzzle.byKey.get(key);
     if (!bond) {
-      lockedUntil = t + MISS_LOCK_MS;
-      game.board.miss(a, b); sfx.miss(); haptic([20, 40, 20]);
-      net?.send({ t: 'find', a, b }); // counts the miss for the results
+      game.board.miss(a, b); sfx.miss(); haptic(10);
+      const cool = guard.miss(t);
+      if (cool) { game.board.coolDown(cool); toast('Whoa, slow down! Look first, then circle. 🐢'); }
       return;
     }
     const already = st.round.finds.find(f => f.key === key && (isShared(st.round.mode) || f.pid === me));
@@ -365,6 +370,7 @@ export function mount(root, { match }) {
 
   function onFound(m) {
     if (!game) return;
+    if (m.pid === me || isShared(st.round.mode)) game.idle.reset(Date.now()); // any find on a shared board counts
     if (m.pid === me) {
       const bond = game.puzzle.byKey.get(m.key);
       if (!bond) return;
@@ -529,8 +535,6 @@ export function mount(root, { match }) {
     }
     const streaker = rows.filter(x => x.bestStreak >= 3).sort((a, b) => b.bestStreak - a.bestStreak)[0];
     if (streaker) out.push({ title: '🔥 On Fire', text: `${name(streaker.pid)} chained ${streaker.bestStreak} in a row` });
-    const sharp = rows.filter(x => x.count >= 3).sort((a, b) => a.misses - b.misses || b.count - a.count)[0];
-    if (sharp) out.push({ title: '🎯 Sharpshooter', text: sharp.misses ? `${name(sharp.pid)}: only ${sharp.misses} miss${sharp.misses === 1 ? '' : 'es'}` : `${name(sharp.pid)}: zero misses!` });
     for (const [op, title] of [['x', '✖️ Times Champ'], ['/', '➗ Divide & Conquer'], ['-', '➖ Take-away King']]) {
       const counts = {};
       for (const f of r.finds) if (f.op === op) counts[f.pid] = (counts[f.pid] || 0) + 1;

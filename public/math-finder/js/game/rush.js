@@ -16,7 +16,6 @@ export const RUSH_SIZE = 7;
 export const MIN_BONDS = 3;
 export const START_MS = 60_000;
 export const MAX_CLOCK_MS = 120_000;
-export const MISS_MS = 3000;
 export const HINT_MS = 5000;
 
 // Points: how many numbers, times the biggest one. 2 + 5 = 7 is 3 × 7 = 21,

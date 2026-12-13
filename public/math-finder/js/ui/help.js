@@ -81,7 +81,8 @@ export function openHelp() {
         h('ul', { class: 'help-list' },
           h('li', null, 'Every board uses one kind of math: +, −, ×, or ÷. The colored square at the top tells you which.'),
           h('li', null, 'Quick finds in a row build a combo for bonus points.'),
-          h('li', null, 'A wrong circle costs you a moment, so look before you drag.'),
+          h('li', null, 'A wrong circle is no big deal. It just bounces off, so try again.'),
+          h('li', null, 'Stuck? Wait a few seconds and a number will glow to show where an equation starts.'),
           h('li', null, 'In a Race with friends, whoever circles an equation first keeps it. Be quick!')));
       next.textContent = 'Let’s play!';
     }
