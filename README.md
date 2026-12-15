@@ -101,8 +101,9 @@ the player to other devices.
 **Scoring:** + 10, − 15, × 20, ÷ 25, plus 5 per extra number. Finding again within
 7 seconds builds a combo up to ×2. A wrong circle costs nothing in any mode (no
 time, no cool-down, no broken combo): it's usually a slip of the finger. Only a burst (3 wrong circles inside 3 s, which
-looks like random dragging) dims the board for a 2 s cool-down. Hints add 10 s. Stuck for 5 s with no find, in any mode, and the start of an
-equation glows for free (`idleHinter`), pointing at the same one until it's found. Rules live in
+looks like random dragging) dims the board for a 2 s cool-down. Hints add 10 s. With **✨ Auto-hints** turned on (a button under
+every board, off by default, kept per device), 5 s with no find makes the start of an
+equation glow for free (`idleHinter`), pointing at the same one until it's found. Rules live in
 `public/math-finder/js/game/scoring.js`.
 
 **Seeds:** a puzzle is a pure function of `seed + size + ops + level`. Same inputs,

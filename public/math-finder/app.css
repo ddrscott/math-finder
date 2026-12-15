@@ -137,7 +137,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 .setting .hint { font-size: 14px; color: var(--ink-2); }
 
 /* ---- the board ---- */
-.board-wrap { position: relative; display: flex; justify-content: center; }
+.board-wrap { position: relative; display: flex; justify-content: center; touch-action: none; }
+.board-wrap.prestart { touch-action: auto; }
 .board {
   position: relative; touch-action: none; user-select: none; -webkit-user-select: none;
   aspect-ratio: var(--cols) / var(--rows);

@@ -118,6 +118,18 @@ export function toast(text) {
   setTimeout(() => el.remove(), 2700);
 }
 
+// Auto-hints: after a quiet spell, glow where an equation starts. Off unless the
+// player turns it on; the choice is kept per device.
+let autoHint = get('auto-hints', false);
+export const autoHintsOn = () => autoHint;
+export function autoHintButton() {
+  const b = h('button', { class: 'btn sm', type: 'button', title: 'When you get stuck, glow where an equation starts' });
+  const sync = () => { b.textContent = autoHint ? '✨ Auto-hints: on' : '✨ Auto-hints: off'; b.setAttribute('aria-pressed', String(autoHint)); };
+  b.addEventListener('click', () => { autoHint = !autoHint; set('auto-hints', autoHint); sync(); });
+  sync();
+  return b;
+}
+
 export function muteButton() {
   const b = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Sound on or off' });
   const sync = () => { b.textContent = sfx.isMuted() ? '🔇' : '🔊'; b.title = sfx.isMuted() ? 'Sound off' : 'Sound on'; };

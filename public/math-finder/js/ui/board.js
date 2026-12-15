@@ -19,6 +19,18 @@ const svg = (tag, attrs = {}) => {
   return el;
 };
 
+// The white space around the board, too: a drag that starts beside the grid must not
+// turn into the browser's swipe-back. Only bare space is cancelled, so buttons in the
+// overlay still work, and the Rush start card (prestart) still scrolls.
+export function guardSwipes(wrap) {
+  const stop = (e) => {
+    if (e.target === wrap && e.cancelable && !wrap.classList.contains('prestart')) e.preventDefault();
+  };
+  wrap.addEventListener('touchstart', stop, { passive: false });
+  wrap.addEventListener('touchmove', stop, { passive: false });
+  return wrap;
+}
+
 export function createBoard({ puzzle, onSelect, onGrow, onPointer, color = '#E85D00', interactive = true, gravity = false }) {
   const { rows, cols, grid } = puzzle;
   const root = h('div', { class: `board${gravity ? ' gravity' : ''}`, tabindex: interactive ? 0 : -1, role: 'grid', 'aria-label': `Number grid, ${rows} by ${cols}` });

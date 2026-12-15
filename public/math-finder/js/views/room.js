@@ -7,9 +7,9 @@ import { h, clear } from '../dom.js';
 import { url, api } from '../base.js';
 import { generatePuzzle, lineKey, OP_SYMBOL, LEVELS } from '../game/puzzle.js';
 import { missGuard, idleHinter, COMBO_WINDOW_MS, formatMs } from '../game/scoring.js';
-import { createBoard } from '../ui/board.js';
+import { createBoard, guardSwipes } from '../ui/board.js';
 import { createTray, topbar, settingsForm, modal, shareOrCopy, howToPlay, opBadge, askName } from '../ui/parts.js';
-import { sfx, haptic, confetti, floatText, toast } from '../ui/fx.js';
+import { sfx, haptic, confetti, floatText, toast, autoHintsOn, autoHintButton } from '../ui/fx.js';
 import { connect } from '../net.js';
 import { get, set, playerName, recordFind, recordGame } from '../store.js';
 
@@ -236,8 +236,8 @@ export function mount(root, { match }) {
     body.append(h('div', { class: 'game' },
       h('div', { class: 'game-main' },
         h('div', { class: 'hud' }, opBadge(r.cfg.ops[0]), timerBox, scoreBox, comboBox),
-        h('div', { class: 'board-wrap' }, board.el, overlay),
-        h('div', { class: 'tool-row' }, h('div', { class: 'emotes' }, ...EMOTES.map(e => h('button', { type: 'button', onclick: () => net?.send({ t: 'emote', e }), 'aria-label': `Send ${e}` }, e))), endBtn, showResultsBtn),
+        guardSwipes(h('div', { class: 'board-wrap' }, board.el, overlay)),
+        h('div', { class: 'tool-row' }, h('div', { class: 'emotes' }, ...EMOTES.map(e => h('button', { type: 'button', onclick: () => net?.send({ t: 'emote', e }), 'aria-label': `Send ${e}` }, e))), autoHintButton(), endBtn, showResultsBtn),
         info),
       h('aside', { class: 'game-side' }, strip, tray.el)));
     game = { n: r.n, puzzle, board, tray, overlay, timerBox, scoreBox, comboBox, strip, endBtn, showResultsBtn, pending: new Map(), idle: idleHinter(), lastCd: null, revealed: false, revealReady: false, pausing: false };
@@ -328,7 +328,7 @@ export function mount(root, { match }) {
         g.comboBox.classList.toggle('on', alive);
         g.comboBox.querySelector('.v').textContent = alive ? `×${1 + 0.25 * Math.min(streak - 1, 4)}` : '×1';
         g.comboBox.querySelector('.bar').style.width = alive ? `${100 - (since / COMBO_WINDOW_MS) * 100}%` : '0';
-        const nudge = g.idle.due(Date.now(), () => {
+        const nudge = autoHintsOn() && g.idle.due(Date.now(), () => {
           const done = new Set(r.finds.filter(f => isShared(r.mode) || f.pid === me).map(f => f.key));
           return g.puzzle.bonds.filter(b => !done.has(b.key) && !g.pending.has(b.key));
         });

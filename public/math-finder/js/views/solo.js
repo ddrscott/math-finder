@@ -7,9 +7,9 @@ import { url, api } from '../base.js';
 import { generatePuzzle, normalizeConfig, configKey, configToQuery, dailyConfig, lineKey, LEVELS, OP_SYMBOL } from '../game/puzzle.js';
 import { randomSeed } from '../game/rng.js';
 import { missGuard, idleHinter, HINT_PENALTY_MS, COMBO_WINDOW_MS, nextStreak, formatMs } from '../game/scoring.js';
-import { createBoard } from '../ui/board.js';
+import { createBoard, guardSwipes } from '../ui/board.js';
 import { createTray, topbar, modal, shareOrCopy, opBadge } from '../ui/parts.js';
-import { sfx, haptic, confetti, floatText, toast } from '../ui/fx.js';
+import { sfx, haptic, confetti, floatText, toast, autoHintsOn, autoHintButton } from '../ui/fx.js';
 import { get, set, recordFind, recordGame, playerName, uid } from '../store.js';
 import { navigate } from '../app.js';
 import { todayStr } from './home.js';
@@ -76,8 +76,8 @@ export function mount(root, { daily, query }) {
           h('div', { class: 'hud-box timer' }, h('div', { class: 'k' }, 'Time'), timerV),
           h('div', { class: 'hud-box' }, h('div', { class: 'k' }, 'Found'), foundV),
           comboBox),
-        h('div', { class: 'board-wrap' }, board.el, overlay),
-        h('div', { class: 'tool-row' }, hintBtn, restartBtn, newBtn, shareSeedBtn)),
+        guardSwipes(h('div', { class: 'board-wrap' }, board.el, overlay)),
+        h('div', { class: 'tool-row' }, hintBtn, autoHintButton(), restartBtn, newBtn, shareSeedBtn)),
       h('aside', { class: 'game-side' },
         h('div', { class: 'hud' },
           h('div', { class: 'hud-box grow' }, h('div', { class: 'k' }, daily ? 'Your best today' : 'Best on this board'), h('div', { class: 'row' }, pbV, deltaEl)),
@@ -113,7 +113,7 @@ export function mount(root, { daily, query }) {
     comboBox.classList.toggle('on', alive);
     comboBox.querySelector('.v').textContent = alive ? `×${1 + 0.25 * Math.min(streak - 1, 4)}` : '×1';
     comboBox.querySelector('.bar').style.width = alive ? `${100 - (since / COMBO_WINDOW_MS) * 100}%` : '0';
-    const nudge = endAt == null && idle.due(performance.now(), () => puzzle.bonds.filter(b => !found.has(b.key)));
+    const nudge = endAt == null && autoHintsOn() && idle.due(performance.now(), () => puzzle.bonds.filter(b => !found.has(b.key)));
     if (nudge) board.hint(nudge.cells[0]);
     if (endAt == null) raf = requestAnimationFrame(loop);
   }

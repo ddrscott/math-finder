@@ -11,9 +11,9 @@ import { OPS, OP_SYMBOL, OP_NAME, LEVELS, parseOps, opsToParam, lineKey } from '
 import { randomSeed } from '../game/rng.js';
 import { missGuard, idleHinter, COMBO_WINDOW_MS, nextStreak, comboMult, formatMs } from '../game/scoring.js';
 import { createRush, clearBond, rushPoints, timeBonus, bestKey, START_MS, MAX_CLOCK_MS, HINT_MS } from '../game/rush.js';
-import { createBoard } from '../ui/board.js';
+import { createBoard, guardSwipes } from '../ui/board.js';
 import { topbar, modal, shareOrCopy, opBadge, OP_CLASS } from '../ui/parts.js';
-import { sfx, haptic, confetti, floatText, toast } from '../ui/fx.js';
+import { sfx, haptic, confetti, floatText, toast, autoHintsOn, autoHintButton } from '../ui/fx.js';
 import { get, set, recordFind, recordGame } from '../store.js';
 import { navigate } from '../app.js';
 
@@ -63,8 +63,8 @@ export function mount(root, { query }) {
           timeBox,
           h('div', { class: 'hud-box score' }, h('div', { class: 'k' }, 'Score'), scoreV),
           comboBox),
-        h('div', { class: 'board-wrap prestart' }, board.el, overlay),
-        h('div', { class: 'tool-row' }, hintBtn, zen ? endBtn : null, againBtn)),
+        guardSwipes(h('div', { class: 'board-wrap prestart' }, board.el, overlay)),
+        h('div', { class: 'tool-row' }, hintBtn, autoHintButton(), zen ? endBtn : null, againBtn)),
       h('aside', { class: 'game-side' },
         h('div', { class: 'hud' },
           h('div', { class: 'hud-box grow' }, h('div', { class: 'k' }, zen ? 'Rush high score' : 'High score'), bestV),
@@ -117,7 +117,7 @@ export function mount(root, { query }) {
     comboBox.classList.toggle('on', alive);
     comboBox.querySelector('.v').textContent = alive ? `×${comboMult(streak)}` : '×1';
     comboBox.querySelector('.bar').style.width = alive ? `${100 - (since / COMBO_WINDOW_MS) * 100}%` : '0';
-    const nudge = !over && !busy && idle.due(now, () => state.bonds);
+    const nudge = !over && !busy && autoHintsOn() && idle.due(now, () => state.bonds);
     if (nudge) board.hint(nudge.cells[0]);
     if (!over) raf = requestAnimationFrame(loop);
   }
