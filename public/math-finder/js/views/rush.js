@@ -7,12 +7,12 @@
 
 import { h, chipGroup } from '../dom.js';
 import { url } from '../base.js';
-import { OPS, OP_SYMBOL, OP_NAME, LEVELS, parseOps, opsToParam, lineKey } from '../game/puzzle.js';
+import { OP_SYMBOL, LEVELS, parseOps, opsToParam, lineKey } from '../game/puzzle.js';
 import { randomSeed } from '../game/rng.js';
 import { missGuard, idleHinter, COMBO_WINDOW_MS, nextStreak, comboMult, formatMs } from '../game/scoring.js';
 import { createRush, clearBond, rushPoints, timeBonus, bestKey, START_MS, MAX_CLOCK_MS, HINT_MS } from '../game/rush.js';
 import { createBoard, guardSwipes } from '../ui/board.js';
-import { topbar, modal, shareOrCopy, opBadge, OP_CLASS } from '../ui/parts.js';
+import { topbar, modal, shareOrCopy, opBadge, opChoices } from '../ui/parts.js';
 import { sfx, haptic, confetti, floatText, toast, autoHintsOn, autoHintButton } from '../ui/fx.js';
 import { get, set, recordFind, recordGame } from '../store.js';
 import { navigate } from '../app.js';
@@ -21,13 +21,14 @@ const ME = '#E85D00';
 const POP_MS = 260, DROP_MS = 220;
 
 export function mount(root, { query }) {
-  const op = parseOps(query.get('op') || get('rush-op') || 'a')[0];
+  const ops = parseOps(query.get('op') || get('rush-op') || 'a');
+  const op = opsToParam(ops); // URL letters: a, s, m, d, or am for the + and × mix
   const level = Math.min(3, Math.max(1, parseInt(query.get('level') || get('rush-level') || '1', 10) || 1));
   const zen = (query.get('mode') || get('rush-mode')) === 'zen';
-  const href = (o = op, l = level, z = zen) => `/rush?op=${opsToParam([o])}&level=${l}${z ? '&mode=zen' : ''}`;
+  const href = (o = op, l = level, z = zen) => `/rush?op=${o}&level=${l}${z ? '&mode=zen' : ''}`;
 
-  const state = createRush({ seed: randomSeed(), op, level });
-  const key = bestKey(op, level);
+  const state = createRush({ seed: randomSeed(), ops, level });
+  const key = bestKey(ops, level);
   const best = get(key);
 
   // ---- run state ----
@@ -59,7 +60,7 @@ export function mount(root, { query }) {
     h('div', { class: 'game' },
       h('div', { class: 'game-main' },
         h('div', { class: 'hud' },
-          opBadge(op),
+          opBadge(ops),
           timeBox,
           h('div', { class: 'hud-box score' }, h('div', { class: 'k' }, 'Score'), scoreV),
           comboBox),
@@ -83,7 +84,7 @@ export function mount(root, { query }) {
     h('p', { class: 'muted', style: { margin: 0 } }, zen
       ? 'No clock. Circle lines, watch new numbers fall in, and stop whenever you like.'
       : 'Circle as many as you can! Every find adds time, numbers fall in from the top, and the board never runs out.'),
-    chipGroup({ label: 'Math', value: op, options: OPS.map(o => ({ value: o, cls: OP_CLASS[o], label: h('span', { class: 'op' }, OP_SYMBOL[o]), title: OP_NAME[o] })), onChange: (o) => { set('rush-op', opsToParam([o])); navigate(href(o), { replace: true }); } }),
+    chipGroup({ label: 'Math', value: op, options: opChoices(), onChange: (o) => { set('rush-op', o); navigate(href(o), { replace: true }); } }),
     chipGroup({ label: 'Difficulty', value: level, options: [1, 2, 3].map(l => ({ value: l, label: LEVELS[l].label })), onChange: (l) => { set('rush-level', String(l)); navigate(href(op, l), { replace: true }); } }),
     chipGroup({ label: 'Mode', value: zen ? 'zen' : 'rush', options: [{ value: 'rush', label: '⚡ Rush' }, { value: 'zen', label: '🧘 Zen' }], onChange: (m) => { set('rush-mode', m); navigate(href(op, level, m === 'zen'), { replace: true }); } }),
     go,
@@ -194,7 +195,7 @@ export function mount(root, { query }) {
   function results(isBest) {
     overlay.replaceChildren();
     if (isBest) confetti({ count: 140 });
-    const shareText = `Math Finder ${zen ? 'Zen' : 'Rush'} ${OP_SYMBOL[op]} ${LEVELS[level].label}: ${score.toLocaleString()} points, ${finds} finds${top ? `, best ${top.text}` : ''}`;
+    const shareText = `Math Finder ${zen ? 'Zen' : 'Rush'} ${ops.map(o => OP_SYMBOL[o]).join('')} ${LEVELS[level].label}: ${score.toLocaleString()} points, ${finds} finds${top ? `, best ${top.text}` : ''}`;
     const m = modal(h('div', { class: 'stack' },
       h('div', { class: 'winner' }, h('span', { class: 'trophy' }, isBest ? '🏆' : '⚡'), h('h2', null, isBest ? (best ? 'New high score!' : 'First high score!') : zen ? 'Nice session!' : 'Time’s up!')),
       h('div', { class: 'bigtime' }, score.toLocaleString()),

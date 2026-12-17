@@ -19,9 +19,12 @@ to play.
 | `/math-finder/rush?op=…&level=…&mode=zen` | Rush (or Zen): an endless board, for a high score |
 | `/math-finder/album` | Your lifetime collection: a sticker for every math fact found |
 
-**Math:** plus, minus, times, or divide, one per board. Mixed boards were tried
+**Math:** plus, minus, times, or divide, one per board, or the one mix: **+×**
+(`ops=am`), with both sums and times facts on the board. Other mixes were tried
 and dropped: with 5 1 5 and 5 1 4 side by side you can't tell which sign a line
-is supposed to use. Old links with several ops (`ops=as`) keep the first. Easy (sums to 10), Medium (sums
+is supposed to use. + and × don't clash that way, and a line like 2 2 4 that
+reads both ways is one equation either way. Sums line up by accident, so the mix
+plants × twice as often. Old links with other op sets (`ops=as`) keep the first. Easy (sums to 10), Medium (sums
 to 20, 9× tables), Hard (big numbers, 12× tables). A sum can be as long as the
 line: 1 1 1 1 4 counts as 1 + 1 + 1 + 1 = 4 at every level. Boards that come out
 crowded with accidental sums get replanted with fewer, so a board tops out at
@@ -56,7 +59,7 @@ optional seed.
 board (`js/ui/help.js`): a ghost pointer shows the drag on 3 2 5, you do it, then
 you find the other three. It's loaded on demand.
 
-**Rush:** an endless 7×7 board, one kind of math. Circle a line and its numbers
+**Rush:** an endless 7×7 board, one kind of math (or the +× mix). Circle a line and its numbers
 pop out, the numbers above fall, and new ones roll in from the top.
 - Points: how many numbers × the biggest one (2 + 5 = 7 is 3 × 7 = 21; 9 − 5 = 4
   is 3 × 9 = 27), times the quick-find combo.

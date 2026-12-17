@@ -26,13 +26,14 @@ export const rushPoints = (bond, streak = 1) =>
 // Time back for a find: 2 s, plus a second for each number past three.
 export const timeBonus = (bond) => 2000 + 1000 * (bond.values.length - 3);
 
-export const bestKey = (op, level) => `hi-rush-${opsToParam([op])}-L${level}`;
+export const bestKey = (ops, level) => `hi-rush-${opsToParam([].concat(ops))}-L${level}`;
 
-export function createRush({ seed, op = '+', level = 1 }) {
-  const cfg = normalizeConfig({ seed, size: RUSH_SIZE, ops: [op], level });
+// ops: one op, or the + and × mix (['+', 'x']).
+export function createRush({ seed, ops = ['+'], level = 1 }) {
+  const cfg = normalizeConfig({ seed, size: RUSH_SIZE, ops: [].concat(ops), level });
   const start = generatePuzzle(cfg);
   const state = {
-    cfg, op: cfg.ops[0], level: cfg.level,
+    cfg, ops: cfg.ops, level: cfg.level,
     rows: cfg.rows, cols: cfg.cols,
     grid: start.grid.map(row => row.slice()),
     rng: makeRng(`rush|${start.key}`),
@@ -49,7 +50,8 @@ function setBonds(state, bonds) {
 
 function fillValue(state, rng, pool) {
   const lv = LEVELS[state.level];
-  const max = state.op === '+' || state.op === '-' ? lv.addMax : lv.mulMax + 3;
+  const add = state.ops.includes('+') || state.ops.includes('-');
+  const max = add ? lv.addMax : lv.mulMax + 3;
   return pool.length && rng.chance(0.4) ? rng.pick(pool) : rng.int(1, max);
 }
 
@@ -109,7 +111,7 @@ function refill(state, next, runs, empty, pool, salt) {
     // the first tries let luck decide; after that, always plant
     if (attempt >= 3 || rng.chance(0.5)) for (const run of runs) plantInto(state, grid, run, planted, rng);
     for (const [r, c] of empty) if (!grid[r][c]) grid[r][c] = fillValue(state, rng, pool);
-    let bonds = scanBonds(grid, [state.op], { planted, salt });
+    let bonds = scanBonds(grid, state.ops, { planted, salt });
     if (bonds.length < MIN_BONDS && attempt >= 3) bonds = boost(state, grid, empty, planted, salt, rng, bonds);
     if (!best || bonds.length > best.bonds.length) best = { grid, bonds };
     if (bonds.length >= MIN_BONDS) break;
@@ -120,9 +122,10 @@ function refill(state, next, runs, empty, pool, salt) {
 function plantInto(state, grid, run, planted, rng) {
   if (run.length < 3) return;
   const lv = LEVELS[state.level];
-  let vals = null;
+  let vals = null, op = null;
   for (let i = 0; i < 10 && !vals; i++) {
-    const v = makeBondValues(state.op, lv, rng);
+    op = rng.pick(state.ops.length > 1 ? [...state.ops, 'x'] : state.ops); // × twice as often on the mix
+    const v = makeBondValues(op, lv, rng);
     if (v.length <= run.length) vals = v;
   }
   if (!vals) return;
@@ -130,7 +133,7 @@ function plantInto(state, grid, run, planted, rng) {
   let cells = run.slice(at, at + vals.length);
   if (rng.chance(0.5)) cells = cells.reverse();
   cells.forEach(([r, c], k) => { grid[r][c] = vals[k]; });
-  planted.set(lineKey(cells[0], cells[cells.length - 1]), { op: state.op, from: cells[0] });
+  planted.set(lineKey(cells[0], cells[cells.length - 1]), { op, from: cells[0] });
 }
 
 // Still short: pick each new number, one at a time, as the value that completes
@@ -139,8 +142,9 @@ function plantInto(state, grid, run, planted, rng) {
 const AXES = [[0, 1], [1, 0], [1, 1], [1, -1]];
 
 function linesThrough(state, grid, r, c) {
-  const { rows, cols, op } = state;
-  const maxLen = op === '+' ? Math.max(rows, cols) : 3;
+  const { rows, cols, ops } = state;
+  const maxLen = ops.includes('+') ? Math.max(rows, cols) : 3;
+  const ok = (v) => ops.some(op => checkBond(op, v));
   let n = 0;
   for (const [dr, dc] of AXES) {
     for (let len = 3; len <= maxLen; len++) {
@@ -149,7 +153,7 @@ function linesThrough(state, grid, r, c) {
         if (r0 < 0 || r0 >= rows || c0 < 0 || c0 >= cols || r1 < 0 || r1 >= rows || c1 < 0 || c1 >= cols) continue;
         const v = [];
         for (let j = 0; j < len; j++) v.push(grid[r0 + dr * j][c0 + dc * j]);
-        if (checkBond(op, v) || checkBond(op, v.reverse())) n++;
+        if (ok(v) || ok(v.reverse())) n++;
       }
     }
   }
@@ -158,7 +162,7 @@ function linesThrough(state, grid, r, c) {
 
 function boost(state, grid, empty, planted, salt, rng, bonds) {
   const lv = LEVELS[state.level];
-  const max = state.op === '+' || state.op === '-' ? lv.addMax : lv.mulMax * lv.mulMax;
+  const max = Math.max(...state.ops.map(op => (op === '+' || op === '-' ? lv.addMax : lv.mulMax * lv.mulMax)));
   for (const [r, c] of rng.shuffle(empty)) {
     let top = linesThrough(state, grid, r, c), pick = [grid[r][c]];
     const keep = grid[r][c];
@@ -170,5 +174,5 @@ function boost(state, grid, empty, planted, salt, rng, bonds) {
     }
     grid[r][c] = rng.pick(pick);
   }
-  return scanBonds(grid, [state.op], { planted, salt });
+  return scanBonds(grid, state.ops, { planted, salt });
 }

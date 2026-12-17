@@ -130,6 +130,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 .chip[aria-pressed="true"].op-sub { background: var(--op-sub); color: #fff; }
 .chip[aria-pressed="true"].op-mul { background: var(--op-mul); color: #fff; }
 .chip[aria-pressed="true"].op-div { background: var(--op-div); color: #fff; }
+/* The + and × mix: a hard split of the two op colors, not a blend */
+.chip[aria-pressed="true"].op-mix { background: linear-gradient(135deg, var(--op-add) 50%, var(--op-mul) 50%); color: #fff; }
 .chip:disabled { cursor: default; opacity: .85; box-shadow: none; }
 .chip .op { font-size: 22px; line-height: 1; }
 .setting { display: flex; flex-direction: column; gap: 6px; }
@@ -226,6 +228,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 .hud-box .k { font: 600 11px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); }
 .hud-box .v { font: 700 26px/1.1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hud-box.timer { flex: 1; align-items: center; }
+.hud-box.opbadge.mix { font-size: 26px; letter-spacing: -1px; }
 .hud-box.opbadge { flex: none; width: 52px; padding: 0; align-items: center; color: #fff; font: 700 36px/1 var(--display); }
 @media (max-width: 400px) {
   .hud { gap: 6px; }

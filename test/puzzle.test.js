@@ -101,6 +101,15 @@ describe('helpers', () => {
     expect(parseOps(opsToParam(['/']))).toEqual(['/']);
     expect(parseOps('')).toEqual(['+']);
     expect(parseOps('dm')).toEqual(['x']); // old multi-op links keep the first in OPS order
+    expect(parseOps('am')).toEqual(['+', 'x']); // the one mix we allow
+    expect(parseOps('ma')).toEqual(['+', 'x']);
+    expect(parseOps('ams')).toEqual(['+']);
+  });
+  it('a + and × board has both kinds of equations, all true', () => {
+    const p = generatePuzzle({ seed: 'MIX', size: 8, ops: 'am', level: 1 });
+    const ops = new Set(p.bonds.map(b => b.op));
+    expect([...ops].sort()).toEqual(['+', 'x']);
+    for (const b of p.bonds) expect(checkBond(b.op, b.values)).toBe(true);
     const cfg = normalizeConfig({ seed: 'x y!', rows: 5, cols: 9, ops: 'd', level: 9 });
     expect(cfg).toEqual({ seed: 'XY', rows: 5, cols: 9, ops: ['/'], level: 3 });
     expect(normalizeConfig(Object.fromEntries(new URLSearchParams(configToQuery(cfg))))).toEqual(cfg);

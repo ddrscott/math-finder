@@ -2,7 +2,7 @@
 // logo, and a modal.
 
 import { h, chipGroup } from '../dom.js';
-import { OP_SYMBOL, OP_NAME, OPS, LEVELS, SIZES, parseOps } from '../game/puzzle.js';
+import { OP_SYMBOL, OP_NAME, OPS, OP_CHOICES, LEVELS, SIZES, parseOps, opsToParam } from '../game/puzzle.js';
 import { url } from '../base.js';
 import { muteButton } from './fx.js';
 import { set, funName } from '../store.js';
@@ -10,9 +10,28 @@ import { set, funName } from '../store.js';
 export const OP_COLOR = { '+': '#1FA463', '-': '#0E9AA7', 'x': '#7C4DFF', '/': '#E8458B' };
 export const OP_CLASS = { '+': 'op-add', '-': 'op-sub', 'x': 'op-mul', '/': 'op-div' };
 
-// The board's one operation, big and colored, first thing in the HUD.
-export function opBadge(op) {
+const opsName = (ops) => ops.map(o => OP_NAME[o]).join(' & ');
+
+// The board's operation, big and colored, first thing in the HUD. The + and ×
+// mix shows both signs on a split green and purple square.
+export function opBadge(ops) {
+  ops = [].concat(ops);
+  if (ops.length > 1) {
+    return h('div', { class: 'hud-box opbadge mix', style: { background: `linear-gradient(135deg, ${OP_COLOR[ops[0]]} 50%, ${OP_COLOR[ops[1]]} 50%)` }, title: `Find ${opsName(ops).toLowerCase()} equations`, 'aria-label': `This board mixes ${opsName(ops).toLowerCase()}` }, ops.map(o => OP_SYMBOL[o]).join(''));
+  }
+  const op = ops[0];
   return h('div', { class: 'hud-box opbadge', style: { background: OP_COLOR[op] }, title: `Find ${OP_NAME[op].toLowerCase()} equations`, 'aria-label': `This board is all ${OP_NAME[op].toLowerCase()}` }, OP_SYMBOL[op]);
+}
+
+// Chip options for picking a board's math: each op, then the + and × mix.
+// Values are the URL letters (a, s, m, d, am). named adds the op's name.
+export function opChoices({ named = false } = {}) {
+  return OP_CHOICES.map(ops => ({
+    value: opsToParam(ops),
+    cls: ops.length > 1 ? 'op-mix' : OP_CLASS[ops[0]],
+    title: opsName(ops),
+    label: named ? [h('span', { class: 'op' }, ops.map(o => OP_SYMBOL[o]).join('')), ops.length > 1 ? 'Mix' : OP_NAME[ops[0]]] : h('span', { class: 'op' }, ops.map(o => OP_SYMBOL[o]).join('')),
+  }));
 }
 
 export function logo(small = false) {
@@ -148,10 +167,10 @@ export function settingsForm(value, { onChange, disabled = false, fields = ['siz
   if (fields.includes('ops')) {
     v.ops = parseOps(v.ops);
     wrap.append(section('Math', chipGroup({
-      label: 'Operation', disabled, value: v.ops[0],
-      options: OPS.map(o => ({ value: o, cls: OP_CLASS[o], label: [h('span', { class: 'op' }, OP_SYMBOL[o]), OP_NAME[o]] })),
-      onChange: (x) => { v.ops = [x]; emit(); },
-    }), 'One kind of math per board, so every line you find means the same thing.'));
+      label: 'Operation', disabled, value: opsToParam(v.ops),
+      options: opChoices({ named: true }),
+      onChange: (x) => { v.ops = parseOps(x); emit(); },
+    }), 'One kind of math per board, or mix + and ×.'));
   }
   if (fields.includes('level')) {
     wrap.append(section('Numbers', chipGroup({

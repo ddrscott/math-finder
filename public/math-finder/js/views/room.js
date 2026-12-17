@@ -235,7 +235,7 @@ export function mount(root, { match }) {
       `${MODE_INFO[r.mode].blurb} · ${r.cfg.rows}×${r.cfg.cols} ${r.cfg.ops.map(o => OP_SYMBOL[o]).join(' ')} · ${LEVELS[r.cfg.level].label} · seed ${r.cfg.seed}`);
     body.append(h('div', { class: 'game' },
       h('div', { class: 'game-main' },
-        h('div', { class: 'hud' }, opBadge(r.cfg.ops[0]), timerBox, scoreBox, comboBox),
+        h('div', { class: 'hud' }, opBadge(r.cfg.ops), timerBox, scoreBox, comboBox),
         guardSwipes(h('div', { class: 'board-wrap' }, board.el, overlay)),
         h('div', { class: 'tool-row' }, h('div', { class: 'emotes' }, ...EMOTES.map(e => h('button', { type: 'button', onclick: () => net?.send({ t: 'emote', e }), 'aria-label': `Send ${e}` }, e))), autoHintButton(), endBtn, showResultsBtn),
         info),

@@ -72,7 +72,7 @@ export function mount(root, { daily, query }) {
     h('div', { class: 'game' },
       h('div', { class: 'game-main' },
         h('div', { class: 'hud' },
-          opBadge(cfg.ops[0]),
+          opBadge(cfg.ops),
           h('div', { class: 'hud-box timer' }, h('div', { class: 'k' }, 'Time'), timerV),
           h('div', { class: 'hud-box' }, h('div', { class: 'k' }, 'Found'), foundV),
           comboBox),

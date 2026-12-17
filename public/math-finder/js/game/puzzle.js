@@ -32,12 +32,15 @@ const MAX_CELLS = { '+': 15, '-': 3, 'x': 3, '/': 3 };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 export function opsToParam(ops) { return ops.map(o => OP_LETTER[o]).join(''); }
-// One operation per puzzle. Mixed boards were too confusing: 5 1 5 and 5 1 4
-// sit side by side and you can't tell which sign the game wants. Old links
-// with several letters (ops=as) keep the first one in OPS order.
+// One operation per puzzle, plus one mix: + and × together (ops=am). Other
+// mixes were too confusing: 5 1 5 and 5 1 4 sit side by side and you can't
+// tell which sign the game wants. Old links with other letter sets (ops=as)
+// keep the first one in OPS order.
+export const OP_CHOICES = [['+'], ['-'], ['x'], ['/'], ['+', 'x']];
 export function parseOps(v) {
   const list = Array.isArray(v) ? v : String(v ?? '').split('');
   const set = new Set(list.map(ch => LETTER_OP[ch]).filter(Boolean));
+  if (set.size === 2 && set.has('+') && set.has('x')) return ['+', 'x'];
   return [OPS.find(o => set.has(o)) ?? '+'];
 }
 
@@ -148,7 +151,9 @@ function plant(cfg, lv, rng, target) {
   const pool = [];
   const planted = new Map();
   const bag = [];
-  while (bag.length < target) bag.push(...rng.shuffle(ops));
+  // On the + and × mix, sums also line up by accident, so plant × twice as often.
+  const deck = ops.length > 1 ? [...ops, 'x'] : ops;
+  while (bag.length < target) bag.push(...rng.shuffle(deck));
   for (let i = 0; i < target; i++) {
     const vals = makeBondValues(bag[i], lv, rng);
     for (let attempt = 0; attempt < 80; attempt++) {

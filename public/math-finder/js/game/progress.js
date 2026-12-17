@@ -18,7 +18,7 @@ export const MAX_BESTS = 3000;
 export const ARCHIVE = 'archived';
 
 const FACT = /^[+\-x/]:\d{1,2},\d{1,2}$/;
-const BEST = /^(pb-[\w|.\-+/]{1,80}|daily-\d{4}-\d{2}-\d{2}|hi-rush-[asmd]-L[1-3])$/;
+const BEST = /^(pb-[\w|.\-+/]{1,80}|daily-\d{4}-\d{2}-\d{2}|hi-rush-(?:[asmd]|am)-L[1-3])$/;
 const DEVICE = /^[\w-]{1,64}$/;
 const OPS = ['+', '-', 'x', '/'];
 
