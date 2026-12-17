@@ -10,7 +10,7 @@ import { accountCard } from '../ui/signin.js';
 import { navigate } from '../app.js';
 
 // axis ranges: + and − use 1..12, × and ÷ use 2..12 (×1 and ÷1 never appear)
-const RANGE = { '+': [1, 12], '-': [1, 12], 'x': [2, 12], '/': [2, 12] };
+const RANGE = { '+': [1, 12], '-': [1, 12], 'x': [1, 12], '/': [2, 12] };
 const AXES = { '+': ['first number', 'second number'], '-': ['take away', 'answer'], 'x': ['first number', 'second number'], '/': ['divide by', 'answer'] };
 
 function factText(op, x, y) {

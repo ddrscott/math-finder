@@ -93,9 +93,32 @@ describe('helpers', () => {
     expect(checkBond('-', [7, 3, 4])).toBe(true);
     expect(checkBond('-', [7, 7, 0])).toBe(false);
     expect(checkBond('x', [3, 4, 12])).toBe(true);
-    expect(checkBond('x', [1, 4, 4])).toBe(false);
     expect(checkBond('/', [12, 4, 3])).toBe(true);
     expect(checkBond('/', [5, 5, 1])).toBe(false);
+  });
+
+  it('times: 1 is a real factor, either side', () => {
+    expect(checkBond('x', [1, 4, 4])).toBe(true);
+    expect(checkBond('x', [7, 1, 7])).toBe(true);
+    expect(checkBond('x', [1, 1, 1])).toBe(true);
+    expect(checkBond('x', [1, 4, 5])).toBe(false);
+  });
+
+  it('times: chains of more than two factors', () => {
+    expect(checkBond('x', [2, 2, 2, 8])).toBe(true);
+    expect(checkBond('x', [2, 3, 4, 24])).toBe(true);
+    expect(checkBond('x', [4, 3, 2, 24])).toBe(true);
+    expect(checkBond('x', [2, 2, 2, 2, 16])).toBe(true);
+    expect(checkBond('x', [3, 1, 2, 6])).toBe(true);
+    expect(checkBond('x', [2, 2, 2, 6])).toBe(false);
+    expect(checkBond('x', [2, 3, 4, 10])).toBe(false);
+  });
+
+  it('times chains turn up on a scanned board', () => {
+    const grid = [[2, 2, 2, 8], [9, 9, 9, 9], [2, 3, 4, 24], [9, 9, 9, 9]];
+    const texts = scanBonds(grid, ['x']).map(b => b.text);
+    expect(texts).toContain('2 × 2 × 2 = 8');
+    expect(texts).toContain('2 × 3 × 4 = 24');
   });
   it('ops round-trip through the URL', () => {
     expect(parseOps(opsToParam(['/']))).toEqual(['/']);
