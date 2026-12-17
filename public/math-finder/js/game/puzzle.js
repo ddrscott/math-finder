@@ -27,7 +27,9 @@ export const LEVELS = {
 
 export const DIRS = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
 // A sum can run as long as the line does: 1 1 1 1 4 is 1 + 1 + 1 + 1 = 4.
-const MAX_CELLS = { '+': 15, '-': 3, 'x': 3, '/': 3 };
+// + and × chain (1 + 1 + 1 + 1 = 4, 2 × 3 × 4 = 24) as long as the line;
+// − and ÷ stay two numbers and an answer.
+const MAX_CELLS = { '+': 15, '-': 3, 'x': 15, '/': 3 };
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -99,7 +101,12 @@ export function checkBond(op, v) {
       return sum === v[n - 1];
     }
     case '-': return v[1] >= 1 && v[2] >= 1 && v[0] - v[1] === v[2];
-    case 'x': return v[0] >= 2 && v[1] >= 2 && v[0] * v[1] === v[2];
+    case 'x': {
+      // any number of factors, and 1 counts: 1 × 7 = 7 is true
+      let prod = 1;
+      for (let i = 0; i < n - 1; i++) { if (v[i] < 1) return false; prod *= v[i]; }
+      return prod === v[n - 1];
+    }
     case '/': return v[1] >= 2 && v[2] >= 2 && v[1] * v[2] === v[0];
   }
   return false;

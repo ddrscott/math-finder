@@ -190,14 +190,18 @@ export function mount(root, { match }) {
     const dot = h('span', { class: 'dot', style: { background: p.color } }, p.name.slice(0, 1).toUpperCase());
     let nameEl;
     if (editable && !compact) {
-      nameEl = h('input', { value: p.name, maxlength: 16, 'aria-label': 'Your name' });
-      nameEl.addEventListener('change', () => {
-        const n = nameEl.value.trim().slice(0, 16);
+      // keep the input in its own const: the handler must read the input, not
+      // the span that wraps it (that mix-up silently dropped every rename)
+      const input = h('input', { value: p.name, maxlength: 16, 'aria-label': 'Your name', enterkeyhint: 'done' });
+      input.addEventListener('change', () => {
+        const n = input.value.trim().slice(0, 16);
         if (!n) return;
         set('name', n);
+        set('named', true);
         net?.send({ t: 'name', name: n });
       });
-      nameEl = h('span', { class: 'nm' }, nameEl);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+      nameEl = h('span', { class: 'nm' }, input);
     } else {
       nameEl = h('span', { class: 'nm' }, p.name, isMe ? ' (you)' : '');
     }

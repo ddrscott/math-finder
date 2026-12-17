@@ -26,7 +26,9 @@ is supposed to use. + and × don't clash that way, and a line like 2 2 4 that
 reads both ways is one equation either way. Sums line up by accident, so the mix
 plants × twice as often. Old links with other op sets (`ops=as`) keep the first. Easy (sums to 10), Medium (sums
 to 20, 9× tables), Hard (big numbers, 12× tables). A sum can be as long as the
-line: 1 1 1 1 4 counts as 1 + 1 + 1 + 1 = 4 at every level. Boards that come out
+line: 1 1 1 1 4 counts as 1 + 1 + 1 + 1 = 4 at every level. Times chains the same
+way (2 2 2 8 is 2 × 2 × 2 = 8, 2 3 4 24 is 2 × 3 × 4 = 24), and 1 is a real
+factor: 1 7 7 is 1 × 7 = 7. Minus and divide stay two numbers and an answer. Boards that come out
 crowded with accidental sums get replanted with fewer, so a board tops out at
 about a third of its cells.
 
@@ -153,6 +155,11 @@ npm run dev      # wrangler dev → http://localhost:8787/math-finder/
 npm test         # vitest: puzzle engine, scoring, room rules
 npm run deploy   # wrangler deploy
 ```
+
+`test/e2e/join-name.mjs` is a headless browser check (Playwright) that a second
+player joining a room can name themself and rename in the lobby, with the host
+seeing it: `node test/e2e/join-name.mjs http://localhost:8787/math-finder`
+against `npm run dev`. Run it when the room page's name handling changes.
 
 Test at `/math-finder/`, not `/`. For accounts, `.dev.vars` needs
 `DEV_LOGIN_CODES=1` (the code shows up in the sign-in box instead of being

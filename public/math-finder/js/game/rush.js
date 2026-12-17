@@ -143,7 +143,7 @@ const AXES = [[0, 1], [1, 0], [1, 1], [1, -1]];
 
 function linesThrough(state, grid, r, c) {
   const { rows, cols, ops } = state;
-  const maxLen = ops.includes('+') ? Math.max(rows, cols) : 3;
+  const maxLen = ops.includes('+') || ops.includes('x') ? Math.max(rows, cols) : 3;
   const ok = (v) => ops.some(op => checkBond(op, v));
   let n = 0;
   for (const [dr, dc] of AXES) {
