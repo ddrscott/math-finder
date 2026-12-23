@@ -170,6 +170,13 @@ emailed), and the local database needs its schema once:
 Before a deploy that adds a migration, apply it to production:
 `npx wrangler d1 migrations apply math-finder-auth --remote`.
 
+### CI and dependency updates
+
+CI (`.github/workflows/ci.yml`) runs the tests and a dry-run deploy on every PR and
+push to `main`. Dependabot opens PRs for security fixes only, and patch and minor
+ones merge themselves when CI passes. Majors wait for a person. Merging doesn't
+deploy, so fixes go live with the next `npm run deploy`.
+
 ### Google sign-in
 
 "Continue with Google" shows only when `GOOGLE_CLIENT_ID` (a var in

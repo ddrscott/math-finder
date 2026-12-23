@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Security fixes only: a limit of 0 turns off routine version bumps, and
+  # security updates ignore it. Patch and minor fixes share one PR, which merges
+  # itself when CI passes (workflows/dependabot-auto-merge.yml). Majors get their
+  # own PR and wait for a person.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
