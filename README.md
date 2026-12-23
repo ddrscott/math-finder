@@ -197,8 +197,7 @@ The places that hard-code `/math-finder`:
 3. `wrangler.jsonc`: `routes` and `run_worker_first`
 4. `public/index.html`: asset and manifest links (plus `manifest.webmanifest`)
 
-Analytics: the zone's Cloudflare Web Analytics (automatic) plus Plausible under
-`askscottpierce.com`.
+Analytics: the zone's Cloudflare Web Analytics (automatic); the app has no analytics code.
 
 ## History
 
