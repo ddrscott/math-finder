@@ -3,6 +3,7 @@
 
 import { h } from '../dom.js';
 import { get, set } from '../store.js';
+import { currentTheme } from '../theme.js';
 
 let ctx = null;
 let muted = get('muted', false);
@@ -64,7 +65,10 @@ export function haptic(pattern) {
 const CONFETTI_COLORS = ['#E85D00', '#FFC83D', '#1FA463', '#7C4DFF', '#E8458B', '#0E9AA7'];
 const SYMS = ['+', '−', '×', '÷', '=', '■'];
 
-export function confetti({ count = 90, origin = null, colors = CONFETTI_COLORS } = {}) {
+export function confetti({ count = 90, origin = null, colors, syms } = {}) {
+  const look = currentTheme()?.confetti;
+  colors ||= look?.colors || CONFETTI_COLORS;
+  syms ||= look?.syms || SYMS;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const cv = h('canvas', { class: 'confetti' });
   const dpr = Math.min(2, devicePixelRatio || 1);
@@ -80,7 +84,7 @@ export function confetti({ count = 90, origin = null, colors = CONFETTI_COLORS }
       x: ox, y: oy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
       rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4,
       size: 14 + Math.random() * 14, color: colors[Math.floor(Math.random() * colors.length)],
-      sym: SYMS[Math.floor(Math.random() * SYMS.length)],
+      sym: syms[Math.floor(Math.random() * syms.length)],
     };
   });
   const start = performance.now();

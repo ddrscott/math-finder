@@ -14,6 +14,7 @@ import { BASE } from './base.js';
 import { clear } from './dom.js';
 import { sfx, toast } from './ui/fx.js';
 import { initAccount } from './account.js';
+import { applyTheme } from './theme.js';
 
 const routes = [
   [/^\/?$/, () => import('./views/home.js')],
@@ -31,6 +32,7 @@ let seq = 0;
 
 async function render() {
   const my = ++seq;
+  applyTheme();
   let path = location.pathname;
   if (path.startsWith(BASE)) path = path.slice(BASE.length);
   let match = null, loader = routes[0][1], extra = {};
@@ -67,6 +69,9 @@ document.addEventListener('click', (e) => {
 
 // iOS only lets audio start inside a user gesture.
 document.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
+
+// a tab left open past midnight picks up the season's start or end
+document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(); });
 
 addEventListener('popstate', render);
 render();
