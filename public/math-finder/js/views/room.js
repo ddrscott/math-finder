@@ -10,6 +10,7 @@ import { missGuard, idleHinter, COMBO_WINDOW_MS, formatMs } from '../game/scorin
 import { createBoard, guardSwipes } from '../ui/board.js';
 import { createTray, topbar, settingsForm, modal, shareOrCopy, howToPlay, opBadge, askName } from '../ui/parts.js';
 import { sfx, haptic, confetti, floatText, toast, autoHintsOn, autoHintButton } from '../ui/fx.js';
+import { themeButton } from '../theme.js';
 import { connect } from '../net.js';
 import { get, set, playerName, recordFind, recordGame } from '../store.js';
 
@@ -148,7 +149,8 @@ export function mount(root, { match }) {
               h('span', { class: 'muted small' }, 'Friends join at this page, or type the code on the home screen.'))),
           h('h3', null, 'Players'),
           lobbyEls.players,
-          h('div', { class: 'emotes' }, ...EMOTES.map(e => h('button', { type: 'button', onclick: () => net?.send({ t: 'emote', e }), 'aria-label': `Send ${e}` }, e)))),
+          h('div', { class: 'emotes' }, ...EMOTES.map(e => h('button', { type: 'button', onclick: () => net?.send({ t: 'emote', e }), 'aria-label': `Send ${e}` }, e))),
+          themeButton()),
         h('section', { class: 'card stack' },
           h('h2', null, 'Game settings'),
           lobbyEls.settings,

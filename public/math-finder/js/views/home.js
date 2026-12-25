@@ -1,5 +1,5 @@
 import { h } from '../dom.js';
-import { url, api } from '../base.js';
+import { url, api, todayStr } from '../base.js';
 import { generatePuzzle, dailyConfig, opsToParam, parseOps, OP_SYMBOL, LEVELS } from '../game/puzzle.js';
 import { randomSeed } from '../game/rng.js';
 import { formatMs } from '../game/scoring.js';
@@ -8,12 +8,9 @@ import { logo, settingsForm, modal, howToPlay, helpButton, OP_COLOR } from '../u
 import { muteButton, toast } from '../ui/fx.js';
 import { get, set, playerName, funName, totals } from '../store.js';
 import { accountCard } from '../ui/signin.js';
+import { newsStrip, newsSection } from '../ui/news.js';
+import { seasonTheme } from '../theme.js';
 import { navigate } from '../app.js';
-
-export function todayStr() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 const PRESETS = [
   { name: 'Little Sums', blurb: 'Adding to 10', size: 6, ops: ['+'], level: 1 },
@@ -106,11 +103,14 @@ export function mount(root) {
   });
 
   const albumStats = totals().stats;
+  const greeting = seasonTheme()?.greeting;
 
   root.append(h('div', { class: 'page' },
     h('header', { class: 'topbar' }, logo(), h('div', { class: 'grow' }), helpButton(), muteButton()),
+    newsStrip(),
     h('section', { class: 'home-hero' },
       h('div', null,
+        greeting ? h('span', { class: 'tag sun season-only' }, greeting) : null,
         h('h1', null, 'Find the ', h('span', { class: 'accent' }, 'hidden math'), '.'),
         h('p', { class: 'lede' }, 'A word search made of numbers. Circle every true equation before your friends do. Great for kids, grown-ups, and the whole family on one couch.'),
         h('div', { class: 'row' },
@@ -137,6 +137,7 @@ export function mount(root) {
         h('div', { class: 'presets' }, ...PRESETS.map(p => h('a', { class: 'preset', href: soloHref(p) },
           h('span', { class: 'ops' }, p.ops.map(o => OP_SYMBOL[o]).join('')), h('b', null, p.name), h('span', null, p.blurb)))),
         customBtn)),
+    newsSection(),
     h('h2', { class: 'section-title' }, 'How to play'),
     howToPlay(),
     h('div', { class: 'home-grid', style: { marginTop: '26px' } },

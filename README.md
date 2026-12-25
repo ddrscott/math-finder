@@ -61,6 +61,23 @@ optional seed.
 board (`js/ui/help.js`): a ghost pointer shows the drag on 3 2 5, you do it, then
 you find the other three. It's loaded on demand.
 
+**Seasonal themes:** New Year's 2027 (`new-year-2027`) is the first. It's on December
+26, 2026 through January 3, 2027, by the player's own local date, then the everyday
+look comes back by itself. A "New Year's theme: on/off" button sits in the News
+section and the room lobby while it's in season, and the choice is kept per device
+and per theme.
+- A theme repaints the page around the game (background, text on it, shadows,
+  confetti). Tiles, rings, and player colors never change. It's all in the browser
+  and nothing goes over the wire, so players in one room can each have it on or off.
+- To add one: dates and confetti in `js/game/themes.js`, its look in `app.css` under
+  `[data-theme="<id>"]`, and a news item. Dates can't overlap another theme's.
+- `?theme=new-year-2027` tries it outside its dates, for that tab; `?theme=none`
+  goes back to the calendar.
+
+**News:** the home page has a one-line headline under the top bar that jumps to the
+News section below the game cards. To post something, add an item at the top of the
+list in `js/news.js`. Only announce what's already built.
+
 **Rush:** an endless 7×7 board, one kind of math (or the +× mix). Circle a line and its numbers
 pop out, the numbers above fall, and new ones roll in from the top.
 - Points: how many numbers × the biggest one (2 + 5 = 7 is 3 × 7 = 21; 9 − 5 = 4
@@ -160,6 +177,10 @@ npm run deploy   # wrangler deploy
 player joining a room can name themself and rename in the lobby, with the host
 seeing it: `node test/e2e/join-name.mjs http://localhost:8787/math-finder`
 against `npm run dev`. Run it when the room page's name handling changes.
+
+`test/e2e/theme.mjs` runs the same way: the theme's dates, its on/off button, and a
+two-player race with it on for one and off for the other. Run it when themes, news,
+or the page colors change.
 
 Test at `/math-finder/`, not `/`. For accounts, `.dev.vars` needs
 `DEV_LOGIN_CODES=1` (the code shows up in the sign-in box instead of being

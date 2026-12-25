@@ -454,3 +454,39 @@ h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; ma
 
 /* Cool-down after a burst of random circles */
 .board.cooling { opacity: .5; filter: grayscale(.6); transition: opacity .15s, filter .15s; }
+
+/* ---- news (ui/news.js) ---- */
+.news-strip { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; margin-bottom: 14px; background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--r); box-shadow: var(--shadow-sm); text-decoration: none; }
+.news-strip b { font: 600 16px/1.2 var(--display); flex: 1; min-width: 0; }
+.news-strip:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+#news { scroll-margin-top: 14px; outline: none; }
+.news-list { display: grid; gap: 14px; }
+.news-item { max-width: 720px; }
+.news-item h3 { margin: 2px 0 6px; }
+.news-item p { margin: 0; }
+.news-item .btn { margin-top: 12px; }
+
+/* ---- seasonal themes (js/theme.js) ----
+   A theme repaints the page around the game: background, text that sits right on
+   it, and the hard shadows. Cards, tiles, rings, and player colors keep their
+   everyday look, so numbers read the same and players still match across screens.
+   Screen only: worksheets always print plain. */
+:root:not([data-theme]) .season-only { display: none; }
+.home-hero .season-only { margin-bottom: 12px; }
+
+@media screen {
+  :root[data-theme="new-year-2027"] {
+    --page: #171B45;
+    --on-page: #FFF4E2;
+    --on-page-2: #CDCBEA;
+    --shadow: 4px 4px 0 var(--sun);
+    --shadow-sm: 2px 2px 0 var(--sun);
+  }
+  [data-theme="new-year-2027"] body { background: var(--page) url(/math-finder/new-year.svg) 50% 0 / 560px; }
+  [data-theme="new-year-2027"] :is(.boot, .logo b, .topbar .title, .home-hero h1, .section-title, .page > .steps, .footer a) { color: var(--on-page); }
+  [data-theme="new-year-2027"] :is(.home-hero .lede, .page > .steps .muted, .game-main > .muted, .footer) { color: var(--on-page-2); }
+  [data-theme="new-year-2027"] .home-hero h1 .accent { color: var(--sun); }
+  [data-theme="new-year-2027"] .page > .steps .step::before { color: var(--ink); }
+  /* inside a white card, gold shadows would glare: keep them ink */
+  [data-theme="new-year-2027"] .card > * { --shadow: 4px 4px 0 var(--ink); --shadow-sm: 2px 2px 0 var(--ink); }
+}

@@ -3,7 +3,7 @@
 // (seed + settings) along with its splits, so a retry shows live ahead/behind.
 
 import { h } from '../dom.js';
-import { url, api } from '../base.js';
+import { url, api, todayStr } from '../base.js';
 import { generatePuzzle, normalizeConfig, configKey, configToQuery, dailyConfig, lineKey, LEVELS, OP_SYMBOL } from '../game/puzzle.js';
 import { randomSeed } from '../game/rng.js';
 import { missGuard, idleHinter, HINT_PENALTY_MS, COMBO_WINDOW_MS, nextStreak, formatMs } from '../game/scoring.js';
@@ -12,7 +12,6 @@ import { createTray, topbar, modal, shareOrCopy, opBadge } from '../ui/parts.js'
 import { sfx, haptic, confetti, floatText, toast, autoHintsOn, autoHintButton } from '../ui/fx.js';
 import { get, set, recordFind, recordGame, playerName, uid } from '../store.js';
 import { navigate } from '../app.js';
-import { todayStr } from './home.js';
 
 const ME = '#E85D00';
 
